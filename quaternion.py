@@ -7,32 +7,28 @@ class Quaternion:
         self.quat = quat
 
     @property
-    def w(self) -> float:
+    def x(self) -> float:
         return self.quat[0]
     @property
-    def x(self) -> float:
+    def y(self) -> float:
         return self.quat[1]
     @property
-    def y(self) -> float:
+    def z(self) -> float:
         return self.quat[2]
     @property
-    def z(self) -> float:
+    def w(self) -> float:
         return self.quat[3]
+    @property
+    def qv(self) -> NDArray[np.float64]:
+        return self.quat[:3]
 
+    def skew(self) -> NDArray[np.float64]:
+        return np.array([[0, -self.z, self.y], [self.z, 0, -self.x], [-self.y, self.x, 0]])
 
-
-    def omegacross(self, omega: Omega) -> NDArray[np.float64]:
-        return np.array([[0, -omega.wz, omega.wy], [omega.wz, 0, -omega.wx], [-omega.wy, omega.wx, 0]])
-
-    def bigomega(self, omega: Omega) -> NDArray[np.float64]:
-        ohm = np.zeros((4, 4))
-        ohm[:3,:3] = self.omegacross(omega)
-        ohm[3,:3] = omega.omega
-        ohm[:,3] = omega.omega
-
-        return ohm
+    def rotationmat(self) -> NDArray[np.float64]:
+        return 2*(self.w**2 - 1)*np.eye(3) -2*self.w * self.skew() + 2*self.qv @ self.qv.T
 
     def propagate(self, dt: float, omega: Omega) -> Quaternion:
         # TODO: Subtract the bias from omega before propagating
-        transmat = np.cos(omega.norm * dt / 2)*np.eye(4) + np.sin(omega.norm * dt / 2) / omega.norm * self.bigomega(omega)
+        transmat = np.cos(omega.norm * dt / 2)*np.eye(4) + np.sin(omega.norm * dt / 2) / omega.norm * omega.OHM()
         return Quaternion(transmat @ self.quat)
