@@ -22,15 +22,15 @@ class Omega:
 
     @property
     def norm(self) -> float:
-        return np.linalg.norm(self.omega).item()
+        return np.linalg.norm(self.omega)
 
     def skew(self) -> NDArray[np.float64]:
         return np.array([[0, -self.wz, self.wy], [self.wz, 0, -self.wx], [-self.wy, self.wx, 0]])
 
     def OHM(self) -> NDArray[np.float64]:
         ohm = np.zeros((4, 4))
-        ohm[:3,:3] = self.skew()
-        ohm[3,:3] = self.omega
-        ohm[:,3] = self.omega
+        ohm[:3,:3] = -self.skew()
+        ohm[3,:3] = -self.omega
+        ohm[:3,3] = self.omega
 
         return ohm
