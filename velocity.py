@@ -1,6 +1,6 @@
 import numpy as np
 from numpy.typing import NDArray
-from datatypes import Acceleration
+from acceleration import Acceleration
 from quaternion import Quaternion
 
 class Velocity:
