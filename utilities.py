@@ -1,5 +1,6 @@
 import numpy as np
-from datatypes import Quaternion, EulerAngles
+from datatypes import EulerAngles
+from quaternion import Quaternion
 
 
 
@@ -16,7 +17,7 @@ def euler2quat(euler: EulerAngles) -> Quaternion:
     y = cr*sp*cy + sr*cp*sy
     z = cr*cp*sy - sr*sp*cy
 
-    return Quaternion(np.array([w, x, y, z]))
+    return Quaternion(np.array([x, y, z, w])).normalize()
 
 
 def quat2euler(quat: Quaternion) -> EulerAngles:
