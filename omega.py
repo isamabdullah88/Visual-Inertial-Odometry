@@ -2,27 +2,33 @@
 import numpy as np
 from numpy.typing import NDArray
 from dataclasses import dataclass
+from bias import Bias
 
 
-@dataclass(frozen=True, slots=True)
 class Omega:
-    omega: NDArray[np.float64]
+    def __init__(self, omega: NDArray[np.float64]):
+        if omega.shape != (3,):
+            raise ValueError("Omega must be a 3-element array")
+        self.array = omega
 
     @property
     def wx(self) -> float:
-        return self.omega[0]
+        return self.array[0]
 
     @property
     def wy(self) -> float:
-        return self.omega[1]
+        return self.array[1]
 
     @property
     def wz(self) -> float:
-        return self.omega[2]
+        return self.array[2]
 
     @property
     def norm(self) -> float:
-        return np.linalg.norm(self.omega)
+        return float(np.linalg.norm(self.array))
+
+    def addbias(self, bias: Bias):
+        self.array = self.array - bias.array
 
     def skew(self) -> NDArray[np.float64]:
         return np.array([[0, -self.wz, self.wy], [self.wz, 0, -self.wx], [-self.wy, self.wx, 0]])
@@ -30,7 +36,7 @@ class Omega:
     def OHM(self) -> NDArray[np.float64]:
         ohm = np.zeros((4, 4))
         ohm[:3,:3] = -self.skew()
-        ohm[3,:3] = -self.omega
-        ohm[:3,3] = self.omega
+        ohm[3,:3] = -self.array
+        ohm[:3,3] = self.array
 
         return ohm
