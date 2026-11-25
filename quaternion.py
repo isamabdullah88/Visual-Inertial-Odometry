@@ -1,20 +1,23 @@
 import numpy as np
-from datatypes import EulerAngles
+from datatypes import EulerAngles, AngularVelocity
 from omega import Omega
 from numpy.typing import NDArray
+from bias import Bias
 
 class Quaternion:
     # JPL convention: q = [x, y, z, w]
     def __init__(self, quat: NDArray[np.float64]):
-        self.quat = quat
+        if quat.shape != (4,):
+            raise ValueError("Quaternion must be a 4-element array")
+        self.array = quat
 
     def __mul__(self, quat: "Quaternion") -> "Quaternion":
         # Overloads quaternion multiplication.
         if not isinstance(quat, Quaternion):
             return NotImplemented
 
-        p1, p2, p3, p4 = self.quat
-        q1, q2, q3, q4 = quat.quat
+        p1, p2, p3, p4 = self.array
+        q1, q2, q3, q4 = quat.array
 
         return Quaternion(np.array([
             p4 * q1 + p1 * q4 - p2 * q3 + p3 * q2,
@@ -25,25 +28,25 @@ class Quaternion:
 
     @property
     def x(self) -> float:
-        return self.quat[0]
+        return self.array[0]
     @property
     def y(self) -> float:
-        return self.quat[1]
+        return self.array[1]
     @property
     def z(self) -> float:
-        return self.quat[2]
+        return self.array[2]
     @property
     def w(self) -> float:
-        return self.quat[3]
+        return self.array[3]
     @property
     def qv(self) -> NDArray[np.float64]:
-        return self.quat[:3]
+        return self.array[:3]
 
-    def normalize(self) -> 'Quaternion':
-        norm = np.linalg.norm(self.quat)
+    def normalize(self):
+        norm = np.linalg.norm(self.array)
         if norm == 0:
             raise ValueError("Cannot normalize a zero quaternion")
-        return Quaternion(self.quat / norm)
+        self.array /= norm
 
     def skew(self) -> NDArray[np.float64]:
         return np.array([[0, -self.z, self.y], [self.z, 0, -self.x], [-self.y, self.x, 0]])
@@ -51,25 +54,25 @@ class Quaternion:
     def rotationmat(self) -> NDArray[np.float64]:
         return (2*self.w**2 - 1)*np.eye(3) -2*self.w*self.skew() + 2*np.outer(self.qv, self.qv)
 
-    def propagate(self, dt: float, omega: Omega) -> 'Quaternion':
-        # TODO: Subtract the bias from omega before propagating
+    def propagate(self, dt: float, omega: Omega):
         transmat = np.cos(omega.norm * dt / 2)*np.eye(4) + np.sin(omega.norm * dt / 2) / omega.norm * omega.OHM()
-        return Quaternion(transmat @ self.quat).normalize()
+        self.array = (transmat @ self.array)
+        self.normalize()
 
 
 def main():
     from utilities import euler2quat, quat2euler
     eulerangles = EulerAngles(np.array([0, 0, 0]))
-    print("Euler angles:", eulerangles.eulerangles)
+    print("Euler angles:", eulerangles.array)
 
     quat = euler2quat(eulerangles)
-    print("Quaternion:", quat.quat)
+    print("Quaternion:", quat.array)
 
     quat = Quaternion(np.array([0., 0., 0., 1.]))
-    print("Quaternion:", quat.quat)
+    print("Quaternion:", quat.array)
 
     eulerangles = quat2euler(quat)
-    print("Euler angles:", eulerangles.eulerangles)
+    print("Euler angles:", eulerangles.array)
 
 
 if __name__ == "__main__":
