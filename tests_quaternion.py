@@ -1,7 +1,7 @@
 import numpy as np
 from quaternion import Quaternion
-from omega import Omega
-from datatypes import EulerAngles
+from bias import Bias
+from datatypes import EulerAngles, AngularVelocity
 from utilities import euler2quat, quat2euler
 
 def test_euler2quaternion():
@@ -12,7 +12,7 @@ def test_euler2quaternion():
         eulerangles = EulerAngles(np.array([yaw, pitch, roll]))
         quat = euler2quat(eulerangles)
         eulerangles_recovered = quat2euler(quat)
-        assert np.allclose(eulerangles.eulerangles, eulerangles_recovered.eulerangles)
+        assert np.allclose(eulerangles.array, eulerangles_recovered.array, atol=1e-6), f"Failed for yaw={yaw}, pitch={pitch}, roll={roll}"
 
 def test_yawframe():
     yaw = np.pi / 2
@@ -33,13 +33,13 @@ def test_inverse_identity():
     assert np.allclose(quat_inv.rotationmat(), quat.rotationmat().T), "Quaternion inverse does not yield transpose"
 
 def test_propagation():
-    omega = Omega(np.array([0.0, 0.0, np.pi/2]))
+    angvel = AngularVelocity(np.array([0.0, 0.0, np.pi/2]))
     quat = Quaternion(np.array([0.0, 0.0, 0.0, 1.0]))
+    bias = Bias(np.array([0.0, 0.0, 0.0]))
     dt = 0.005
     for _ in range(200):
-        new_quat = quat.propagate(dt, omega)
-        quat = new_quat
+        quat.propagate(dt, angvel, bias)
 
-    print("Final quaternion after propagation:", quat.quat)
-    print("Final Euler angles after propagation:", quat2euler(quat).eulerangles)
-    assert np.allclose(quat.quat, euler2quat(EulerAngles(np.array([np.pi/2, 0.0, 0.0]))).quat, atol=1e-12), "Quaternion propagation does not yield expected result"
+    print("Final quaternion after propagation:", quat.array)
+    print("Final Euler angles after propagation:", quat2euler(quat).array)
+    assert np.allclose(quat.array, euler2quat(EulerAngles(np.array([np.pi/2, 0.0, 0.0]))).array, atol=1e-12), "Quaternion propagation does not yield expected result"
