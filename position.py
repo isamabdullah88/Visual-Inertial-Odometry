@@ -5,22 +5,19 @@ from acceleration import Acceleration
 
 class Position:
     def __init__(self, position: NDArray[np.float64]):
-        self.position = position
+        if position.shape != (3,):
+            raise ValueError("Position must be a 3-element array")
+        self.array = position
 
     @property
     def px(self) -> float:
-        return self.position[0]
+        return self.array[0]
     @property
     def py(self) -> float:
-        return self.position[1]
+        return self.array[1]
     @property
     def pz(self) -> float:
-        return self.position[2]
+        return self.array[2]
 
-
-
-
-    def propagate(self, dt: float, velocity: Velocity, acceleration: Acceleration) -> Position:
-        # TODO: Subtract the bias from omega before propagating
-        new_position = self.position + velocity.velocity*dt + 1/2*acceleration.acceleration * (dt**2)
-        return Position(new_position)
+    def propagate(self, dt: float, velocity: Velocity, acceleration: Acceleration):
+        self.array = self.array + velocity.array*dt + 1/2*acceleration.array * (dt**2)
