@@ -5,20 +5,21 @@ from quaternion import Quaternion
 
 class Velocity:
     def __init__(self, velocity: NDArray[np.float64]):
-        self.velocity = velocity
+        if velocity.shape != (3,):
+            raise ValueError("Velocity must be a 3-element array")
+        self.array = velocity
 
     @property
     def vx(self) -> float:
-        return self.velocity[0]
+        return self.array[0]
     @property
     def vy(self) -> float:
-        return self.velocity[1]
+        return self.array[1]
     @property
     def vz(self) -> float:
-        return self.velocity[2]
+        return self.array[2]
 
 
-    def propagate(self, dt: float, quaternion: Quaternion, acc: Acceleration) -> Velocity:
-        # TODO: Subtract the bias from omega before propagating
-        new_velocity = self.velocity + quaternion.rotationmat() @ acc.acc_G(quaternion) * dt
-        return Velocity(new_velocity)
+    def propagate(self, dt: float, quaternion: Quaternion, acc: Acceleration):
+        # acc = Acceleration(linacc.array)
+        self.array = self.array + acc.acc_G(quaternion) * dt
