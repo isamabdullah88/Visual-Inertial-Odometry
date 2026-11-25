@@ -1,28 +1,37 @@
 
 import numpy as np
 from numpy.typing import NDArray
-from dataclasses import dataclass
+from quaternion import Quaternion
+from bias import Bias
 
 
-@dataclass(frozen=True, slots=True)
 class Acceleration:
-    acceleration: NDArray[np.float64]
+    def __init__(self, acceleration: NDArray[np.float64]):
+        if acceleration.shape != (3,):
+            raise ValueError("Acceleration must be a 3-element array")
+        self.array = acceleration
 
     @property
     def ax(self) -> float:
-        return self.acceleration[0]
+        return self.array[0]
 
     @property
     def ay(self) -> float:
-        return self.acceleration[1]
+        return self.array[1]
 
     @property
     def az(self) -> float:
-        return self.acceleration[2]
+        return self.array[2]
 
     @property
-    def g(self) -> float:
-        return np.array([0, 0, 9.81])
+    def g(self) -> NDArray[np.float64]:
+        return np.array([0, 0, -9.81])
 
-    def acc_G(self, quaternion: Quaternion) -> Acceleration:
-        return Acceleration(quaternion.rotationmat() @ self.acceleration + self.g)
+    def addbias(self, bias: Bias):
+        self.array = self.array - bias.array
+
+    def skew(self) -> NDArray[np.float64]:
+        return np.array([[0, -self.az, self.ay], [self.az, 0, -self.ax], [-self.ay, self.ax, 0]])
+
+    def acc_G(self, quaternion: Quaternion) -> NDArray[np.float64]:
+        return quaternion.rotationmat().T @ self.array + self.g
