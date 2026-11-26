@@ -1,9 +1,9 @@
 import numpy as np
 from numpy.typing import NDArray
-from omega import Omega
-from acceleration import Acceleration
-from quaternion import Quaternion
-from constants import NoiseOmega, NoiseAcc
+from imu.omega import Omega
+from imu.acceleration import Acceleration
+from imu.quaternion import Quaternion
+from imu.constants import NoiseOmega, NoiseAcc
 
 class CovarianceMatrix:
     def __init__(self, covariance: NDArray[np.float64] = np.zeros((15, 15))):

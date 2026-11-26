@@ -1,8 +1,8 @@
 import numpy as np
-from datatypes import EulerAngles, AngularVelocity
-from omega import Omega
+from core.datatypes import EulerAngles, AngularVelocity
+from imu.omega import Omega
 from numpy.typing import NDArray
-from bias import Bias
+from imu.bias import Bias
 
 class Quaternion:
     # JPL convention: q = [x, y, z, w]
@@ -61,7 +61,7 @@ class Quaternion:
 
 
 def main():
-    from utilities import euler2quat, quat2euler
+    from imu.utilities import euler2quat, quat2euler
     eulerangles = EulerAngles(np.array([0, 0, 0]))
     print("Euler angles:", eulerangles.array)
 

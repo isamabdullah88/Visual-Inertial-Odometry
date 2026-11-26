@@ -1,7 +1,7 @@
 import numpy as np
 from numpy.typing import NDArray
-from acceleration import Acceleration
-from quaternion import Quaternion
+from imu.acceleration import Acceleration
+from imu.quaternion import Quaternion
 
 class Velocity:
     def __init__(self, velocity: NDArray[np.float64]):

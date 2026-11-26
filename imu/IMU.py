@@ -6,7 +6,7 @@ from bias import Bias
 from quaternion import Quaternion
 from velocity import Velocity
 from position import Position
-from datatypes import AngularVelocity, LinearAcceleration
+from core.datatypes import AngularVelocity, LinearAcceleration
 from covariance import CovarianceMatrix
 
 

@@ -1,8 +1,8 @@
 import numpy as np
-from quaternion import Quaternion
-from bias import Bias
-from datatypes import EulerAngles, AngularVelocity
-from utilities import euler2quat, quat2euler
+from imu.quaternion import Quaternion
+from imu.bias import Bias
+from core.datatypes import EulerAngles, AngularVelocity
+from imu.utilities import euler2quat, quat2euler
 
 def test_euler2quaternion():
     for _ in range(100):

@@ -1,8 +1,8 @@
 
 import numpy as np
 from numpy.typing import NDArray
-from quaternion import Quaternion
-from bias import Bias
+from imu.quaternion import Quaternion
+from imu.bias import Bias
 
 
 class Acceleration:

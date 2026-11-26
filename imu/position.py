@@ -1,7 +1,7 @@
 import numpy as np
 from numpy.typing import NDArray
-from velocity import Velocity
-from acceleration import Acceleration
+from imu.velocity import Velocity
+from imu.acceleration import Acceleration
 
 class Position:
     def __init__(self, position: NDArray[np.float64]):

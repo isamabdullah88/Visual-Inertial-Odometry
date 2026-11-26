@@ -1,6 +1,6 @@
 import numpy as np
-from datatypes import EulerAngles
-from quaternion import Quaternion
+from core.datatypes import EulerAngles
+from imu.quaternion import Quaternion
 
 
 
