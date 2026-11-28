@@ -19,5 +19,8 @@ class Position:
     def pz(self) -> float:
         return self.array[2]
 
+    def skew(self) -> NDArray[np.float64]:
+        return np.array([[0, -self.pz, self.py], [self.pz, 0, -self.px], [-self.py, self.px, 0]])
+
     def propagate(self, dt: float, velocity: Velocity, acceleration: Acceleration):
         self.array = self.array + velocity.array*dt + 1/2*acceleration.array * (dt**2)
