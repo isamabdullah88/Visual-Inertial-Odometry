@@ -1,4 +1,5 @@
 import numpy as np
+from numpy.typing import NDArray
 
 from .acceleration import Acceleration
 from .omega import Omega
@@ -8,6 +9,7 @@ from .velocity import Velocity
 from .position import Position
 from core.datatypes import AngularVelocity, LinearAcceleration
 from .covariance import CovarianceMatrix
+import logging
 
 
 class IMUState:
@@ -19,6 +21,9 @@ class IMUState:
         self.omegabias = omegabias
         self.accbias = accbias
         self.covariance = covariance
+
+        self._logger = logging.getLogger(name=__class__.__name__)
+        self._logger.info("Initialized IMU State")
 
     def propagateIMU(self, dt: float, angvel: AngularVelocity, acc: LinearAcceleration):
         omega = Omega(angvel.array)
@@ -38,4 +43,15 @@ class IMUState:
 
         self.covariance.propagate(dt, omega, acceleration, self.quaternion)
 
-        
+
+    def correctIMU(self, deltax: NDArray[np.float64]):
+        self.quaternion.correct(deltax[0:3])
+        self.velocity.correct(deltax[3:6])
+        self.position.correct(deltax[6:9])
+        self.omegabias.correct(deltax[9:12])
+        self.accbias.correct(deltax[12:15])
+
+        self._logger.debug(f"Correcting IMU state with deltax: {deltax[0:15]}")
+
+    def updateIMUcovariance(self, P: NDArray[np.float64]):
+        self.covariance.matrix = P[0:self._STATE_DIM, 0:self._STATE_DIM]
