@@ -1,1 +1,2 @@
-from .camera import CameraStates
+from .cameras import CameraStates
+from .sensor import _CameraSensor
