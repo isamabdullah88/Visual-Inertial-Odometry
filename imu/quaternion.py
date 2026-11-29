@@ -1,8 +1,7 @@
 import numpy as np
-from core.datatypes import EulerAngles, AngularVelocity
+from core.datatypes import EulerAngles
 from imu.omega import Omega
 from numpy.typing import NDArray
-from imu.bias import Bias
 
 class Quaternion:
     # JPL convention: q = [x, y, z, w]
@@ -59,6 +58,13 @@ class Quaternion:
     def propagate(self, dt: float, omega: Omega):
         transmat = np.cos(omega.norm * dt / 2)*np.eye(4) + np.sin(omega.norm * dt / 2) / omega.norm * omega.OHM()
         self.array = (transmat @ self.array)
+        self.normalize()
+
+    def correct(self, deltax: NDArray[np.float64]):
+        if deltax.shape != (3,):
+            raise ValueError("deltax must be a 3-element array")
+        deltaquat = 1/(1 + 1/4 * np.dot(deltax, deltax)) * np.array([deltax[0], deltax[1], deltax[2], 1.0])
+        self.array = (Quaternion(deltaquat) * self).array
         self.normalize()
 
 
