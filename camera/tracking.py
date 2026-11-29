@@ -3,8 +3,10 @@ import numpy as np
 from cv2.typing import MatLike
 import cv2
 
+from .triangulation import Triangulation
 from core.logging import setup_logging
 from .constants import NUM_ACTIVE_FEATURES_THRESHOLD
+from .camera import CameraState
 import logging
 
 setup_logging()
@@ -54,12 +56,22 @@ class FeatureTracks:
         # self.tracker = cv2.calcOpticalFlowPyrLK()
         # self.features = {}
         self._frame_idx = 0
+        self.triangulator = Triangulation()
 
         self._logger = logging.getLogger(name=__class__.__name__)
+
+        self.r0 = None
+        self.H0 = None
 
     @property
     def numfeatures(self) -> int:
         return len(self.tracked_features)
+
+    def numlost_features(self) -> int:
+        return sum(1 for feature in self.tracked_features if not feature._active)
+
+    def lost_features(self) -> list[FeatureTrack]:
+        return [feature for feature in self.tracked_features if not feature._active]
 
     def numactive_features(self) -> int:
         return sum(1 for feature in self.tracked_features if feature.active)
@@ -74,17 +86,25 @@ class FeatureTracks:
 
     def track(self, imgprev: MatLike, imgcurr: MatLike):
 
-        imgprev = self._clahe.apply(imgprev)
+        if imgprev is not None and imgprev.ndim == 3:
+            imgprev = cv2.cvtColor(imgprev, cv2.COLOR_BGR2GRAY)
+            self._logger.debug(f"Converted previous image to grayscale with shape: {imgprev.shape}")
+        if imgcurr.ndim == 3:
+            imgcurr = cv2.cvtColor(imgcurr, cv2.COLOR_BGR2GRAY)
+            self._logger.debug(f"Converted current image to grayscale with shape: {imgcurr.shape}")
+
+        imgprev = self._clahe.apply(imgprev) if imgprev is not None else None
         imgcurr = self._clahe.apply(imgcurr)
 
         # if f"frame_{self._frame_idx}" not in self.features:
-        if self.numfeatures == 0:
+        if imgprev is None or self.numactive_features() == 0:
             features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100, 0.1, 5))
 
             for i in range(features.shape[0]):
                 self.tracked_features.append(FeatureTrack(i, features[i, :]))
 
-            self._logger.info(f'features (initial): {features.shape}')
+            self._logger.info(f'Features initialized: {features.shape}')
+            return
             # self.features[f"frame_{self._frame_idx}"] = features
         # else:
         # Use the previous features as the initial points for tracking
@@ -130,6 +150,9 @@ class FeatureTracks:
 
         # print("features: ", self.features.keys())
         # return self.features
+    
+    def update(self, camstates: list[CameraState]):
+        self.r0, self.H0 = self.triangulator.triangulate(camstates, self.lost_features())
 
 
 
