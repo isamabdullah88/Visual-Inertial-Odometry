@@ -19,6 +19,7 @@ class _CameraSensor:
     intrinsics: tuple[float, ...] = (457.587, 456.134, 379.999, 255.238) #fu, fv, cu, cv
     distortion_model: str = "radial-tangential"
     distortion_coefficients: tuple[float, ...] = (-0.28368365,  0.07451284, -0.00010473, -3.55590700e-05)
+    noise_density: float = 0.000174533
 
     def __post_init__(self):
         self.extrinsics.flags.writeable = False
@@ -28,5 +29,13 @@ class _CameraSensor:
 
     def getquaternion(self) -> NDArray[np.float64]:
         return Rotation.from_matrix(self.extrinsics[:3, :3]).as_quat()
+
+    def getintrinsics(self) -> NDArray[np.float64]:
+        intrinsics = np.eye(3)
+        intrinsics[0, 0] = self.intrinsics[0]
+        intrinsics[1, 1] = self.intrinsics[1]
+        intrinsics[0, 2] = self.intrinsics[2]
+        intrinsics[1, 2] = self.intrinsics[3]
+        return intrinsics
 
     
