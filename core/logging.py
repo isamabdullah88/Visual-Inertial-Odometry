@@ -4,7 +4,7 @@ from datetime import datetime
 import colorlog
 
 
-def setup_logging() -> None:
+def setup_logging(level: int = logging.DEBUG) -> None:
     """
     Dynamically builds a unique log file per runtime session inside a 
     dedicated directory, configuring colored console streaming profiles.
@@ -41,6 +41,6 @@ def setup_logging() -> None:
 
     # Configure root logger
     logging.basicConfig(
-        level=logging.INFO,
+        level=level,
         handlers=[console_handler, file_handler]
     )
