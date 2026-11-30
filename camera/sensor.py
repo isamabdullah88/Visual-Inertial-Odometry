@@ -38,4 +38,7 @@ class _CameraSensor:
         intrinsics[1, 2] = self.intrinsics[3]
         return intrinsics
 
+    def getD(self) -> NDArray[np.float64]:
+        return np.array(list(self.distortion_coefficients))
+
     
