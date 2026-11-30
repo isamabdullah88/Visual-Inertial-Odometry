@@ -1,17 +1,18 @@
 
 import numpy as np
 from numpy.typing import NDArray
-from imu import Position, Quaternion
+from imu import Position, Quaternion, IMU_STATE_DIMS
+from .constants import CAM_STATE_DIMS
 from .sensor import _CameraSensor
-from .tracking import FeatureTracks
+from .feature_tracks import FeatureTracks
 from .camera import CameraState
 import logging
 
 
 class CameraStates:
     def __init__(self):
-        self._IMU_STATE_DIM = 15
-        self._STATE_DIM = 6
+        self._IMU_STATE_DIM = IMU_STATE_DIMS
+        self._STATE_DIM = CAM_STATE_DIMS
         self.numstates = 0
         self.camera_sensor = _CameraSensor()
         self.sigma_noise = _CameraSensor().noise_density**2
@@ -19,6 +20,7 @@ class CameraStates:
         self.position_CinIMU = Position(self.camera_sensor.getposition())
         self.states: list[CameraState] = []
         self.previmg: NDArray[np.uint8] | None = None
+        self._camid = 0
 
         self.feature_tracks = FeatureTracks()
 
@@ -29,10 +31,15 @@ class CameraStates:
         # Second: quaternion composition (world to camera)
         position = Position(position.array + quaternion.rotationmat().T @ self.camera_sensor.getposition())
         quaternion = Quaternion((quaternion * self.quaternion_IMU2C).array)
-        self.states.append(CameraState(quaternion, position))
 
-        self.feature_tracks.track(self.previmg, img)
+        camstate = CameraState(self._camid, quaternion, position)
+        self.states.append(camstate)
+
+        self.feature_tracks.track(camstate.id, self.previmg, img)
+
+        self._camid += 1
         self.previmg = img
+
 
     def increment_numstates(self):
         self.numstates += 1
@@ -49,7 +56,7 @@ class CameraStates:
         return J
 
     def update(self):
-        self.feature_tracks.update(self.states)
+        return self.feature_tracks.update(self.states)
 
     @property
     def r0(self) -> NDArray[np.float64]:
