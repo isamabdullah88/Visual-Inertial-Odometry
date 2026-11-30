@@ -44,6 +44,14 @@ class State:
         self.camera_states.increment_numstates()
 
     def update(self):
+        deltax = self.calc_residual()
+        if deltax.size == 0:
+            self._logger.warning("No valid features to update. Skipping update.")
+            return
+
+        self.correct(deltax)
+
+    def calc_residual(self):
 
         if not self.camera_states.toupdate():
             self._logger.debug("No tracked features to update. Skipping update.")
@@ -68,6 +76,7 @@ class State:
         K = self.P @ H0.T @ np.linalg.inv(S)
 
         deltax = K @ r0
+        self._logger.debug(f"Correction delta in state: {deltax.shape}")
 
         leftP = (np.eye(self.P.shape[0]) - K @ H0)
         self.P = leftP @ self.P @ leftP.T + sigman * K @ K.T
@@ -83,8 +92,8 @@ class State:
 
     def correct(self, deltax: NDArray[np.float64]):
         # Correct the IMU state
-        self.imu_state.correctIMU(deltax[0:15])
-        self._logger.debug(f"Correcting IMU state with deltax: {deltax[0:15]}")
+        self.imu_state.correctIMU(deltax[:self.imu_state._STATE_DIM])
+        self._logger.debug(f"Correcting IMU state with deltax: {deltax[:self.imu_state._STATE_DIM]}")
 
         # Correct the camera states
-        self.camera_states.correct(deltax[15:])
+        self.camera_states.correct(deltax[self.imu_state._STATE_DIM:])
