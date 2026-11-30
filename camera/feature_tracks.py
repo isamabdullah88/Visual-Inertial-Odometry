@@ -3,49 +3,19 @@ import numpy as np
 from cv2.typing import MatLike
 import cv2
 
+from imu import IMU_STATE_DIMS
+
 from .triangulation import Triangulation
 from core.logging import setup_logging
-from .constants import NUM_ACTIVE_FEATURES_THRESHOLD
+from .constants import CAM_STATE_DIMS, NUM_ACTIVE_FEATURES_THRESHOLD
 from .camera import CameraState
+from .feature_track import FeatureTrack, Point
 import logging
+
 
 setup_logging()
 
-class FeatureTrack:
-    def __init__(self, id: int, initpt: NDArray[np.float32]):
-        self.id = id
-        self.points: list[NDArray[np.float32]] = [initpt]
-        self._active = True
 
-        self._logger = logging.getLogger(name=__class__.__name__)
-
-    @property
-    def numpoints(self) -> int:
-        return len(self.points)
-    
-    @property
-    def active(self) -> bool:
-        return self._active
-
-    def deactivate(self):
-        self._active = False
-
-    def get_point(self, idx: int) -> NDArray[np.float32]:
-        if idx < 0 or idx >= len(self.points):
-            # raise IndexError("Index out of range")
-            self._logger.warning(f"Index {idx} out of range for feature track {self.id}. Returning last point.")
-            return self.points[-1]
-        return self.points[idx]
-
-    def get_last_point(self) -> NDArray[np.float32]:
-        return self.points[-1]
-
-    def get_points(self):
-        # self._logger.info(f"self.points: {self.points}")
-        return self.points
-
-    def add_point(self, point: NDArray[np.float32]):
-        self.points.append(np.squeeze(point))
 
 class FeatureTracks:
     def __init__(self):
@@ -60,9 +30,6 @@ class FeatureTracks:
 
         self._logger = logging.getLogger(name=__class__.__name__)
 
-        self.r0 = None
-        self.H0 = None
-
     @property
     def numfeatures(self) -> int:
         return len(self.tracked_features)
@@ -70,7 +37,7 @@ class FeatureTracks:
     def numlost_features(self) -> int:
         return sum(1 for feature in self.tracked_features if not feature._active)
 
-    def lost_features(self) -> list[FeatureTrack]:
+    def complete_features(self) -> list[FeatureTrack]:
         return [feature for feature in self.tracked_features if not feature._active]
 
     def numactive_features(self) -> int:
@@ -81,10 +48,10 @@ class FeatureTracks:
 
         for trackfeat in self.tracked_features:
             if len(trackfeat.points) > 0:
-                frame_features = np.vstack((frame_features, trackfeat.points[-1]))
+                frame_features = np.vstack((frame_features, trackfeat.points[-1].array))
         return np.expand_dims(frame_features, axis=1)
 
-    def track(self, imgprev: MatLike, imgcurr: MatLike):
+    def track(self, camid: int, imgprev: MatLike, imgcurr: MatLike):
 
         if imgprev is not None and imgprev.ndim == 3:
             imgprev = cv2.cvtColor(imgprev, cv2.COLOR_BGR2GRAY)
@@ -101,7 +68,7 @@ class FeatureTracks:
             features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100, 0.1, 5))
 
             for i in range(features.shape[0]):
-                self.tracked_features.append(FeatureTrack(i, features[i, :]))
+                self.tracked_features.append(FeatureTrack(i, Point(camid, features[i, :])))
 
             self._logger.info(f'Features initialized: {features.shape}')
             return
@@ -117,7 +84,7 @@ class FeatureTracks:
 
         for i in range(pts.shape[0]):
             if status[i] == 1:
-                self.tracked_features[i].add_point(pts[i, :])
+                self.tracked_features[i].add_point(Point(camid, np.squeeze(pts[i, :])))
             else:
                 # self.tracked_features.pop(i)
                 self.tracked_features[i].deactivate()
@@ -131,12 +98,12 @@ class FeatureTracks:
             for trackfeat in self.tracked_features:
                 if trackfeat.active:
                     lastpt = trackfeat.get_last_point()
-                    x, y = int(lastpt[0]), int(lastpt[1])
+                    x, y = int(lastpt.array[0]), int(lastpt.array[1])
                     cv2.circle(mask, (x, y), radius=5, color=0, thickness=-1)
 
             features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100-self.numactive_features(), 0.1, 5, mask=mask))
             for i in range(features.shape[0]):
-                self.tracked_features.append(FeatureTrack(self.numfeatures + i, features[i, :]))
+                self.tracked_features.append(FeatureTrack(self.numfeatures + i, Point(camid, features[i, :])))
         # self._logger.info(f'features (tracked): {pts.shape}')
         # self._logger.info(f'status: {status.shape}')
         # self._logger.info(f'err: {err.shape}')
@@ -151,8 +118,25 @@ class FeatureTracks:
         # print("features: ", self.features.keys())
         # return self.features
     
-    def update(self, camstates: list[CameraState]):
-        self.r0, self.H0 = self.triangulator.triangulate(camstates, self.lost_features())
+    def update(self, camstates: list[CameraState]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        r0 = np.array([])
+        H0 = np.empty((0, IMU_STATE_DIMS + CAM_STATE_DIMS * len(camstates)))
+        for feature in self.complete_features():
+            self._logger.debug(f"Triangulating complete feature {feature.featid} with {feature.numpoints} points.")
+            r0_, H0_ = self.triangulator.triangulate(camstates, feature)
+            if r0_ is None or H0_ is None:
+                self._logger.warning(f"Triangulation failed for feature {feature.featid}.")
+                continue
 
+            r0 = np.concatenate((r0, r0_))
+            H0 = np.vstack((H0, H0_))
 
+        if r0.size == 0 or H0.shape[0] == 0:
+            self._logger.warning("No valid triangulated features found.")
+            return None, None
 
+        self._logger.debug(f"Triangulation results: r0: {r0}")
+        # r0 = r0).reshape(-1, 1)
+        # H0 = np.array(H0).reshape(-1, IMU_STATE_DIMS + CAM_STATE_DIMS * len(camstates))
+        # exit()
+        return H0, r0
