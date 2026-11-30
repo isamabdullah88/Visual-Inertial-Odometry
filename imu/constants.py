@@ -12,3 +12,6 @@ class NoiseOmega:
 class NoiseAcc:
     NOISE: ClassVar[float] = (2.0000e-3)**2
     BIAS: ClassVar[float] = (3.0000e-3)**2
+
+
+IMU_STATE_DIMS: int = 15
