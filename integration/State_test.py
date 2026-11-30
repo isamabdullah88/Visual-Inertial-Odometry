@@ -2,9 +2,7 @@ from core import setup_logging
 import logging
 from core.datatypes import AngularVelocity, LinearAcceleration
 import numpy as np
-import pandas as pd
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+import cv2
 
 from imu import IMUState
 from imu import Quaternion, Velocity, Position, Bias, CovarianceMatrix
@@ -44,7 +42,7 @@ IMUstate = IMUState(
 state = State(IMUstate)
 
 # 3. Propagate IMU state & covariance and log trajectory
-N_STEPS = 100  # 2.0 seconds at 200 Hz
+N_STEPS = 400  # 2.0 seconds at 200 Hz
 times_sec = []
 est_positions = []
 gt_positions = []
@@ -71,6 +69,8 @@ for i in range(N_STEPS):
 
     if readings[0]["cam_img"] is not None:
         img = readings[0]["cam_img"]
+        # cv2.imshow("Camera Image", img)
+        # cv2.waitKey(0)
         logger.info(f"Camera image available at timestamp: {timestamp} with shape: {img.shape}")
         state.augment(img)
 
