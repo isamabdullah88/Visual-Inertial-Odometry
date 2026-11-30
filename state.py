@@ -49,13 +49,20 @@ class State:
             self._logger.debug("No tracked features to update. Skipping update.")
             return np.zeros((0,))
 
-        self.camera_states.update()
+        H0, r0 = self.camera_states.update()
 
-        H0 = self.camera_states.H0
-        r0 = self.camera_states.r0
+        if H0 is None or r0 is None:
+            self._logger.warning("No valid features to update. Skipping update.")
+            return np.zeros((0,))
+
+        # H0 = self.camera_states.H0
+        # r0 = self.camera_states.r0
         self._logger.debug(f"Updating state with {self.camera_states.numstates} camera states. H0 shape: {H0.shape}, r0 shape: {r0.shape}")
 
         sigman = self.camera_states.sigma_noise
+        self._logger.debug(f"Measurement noise covariance: {sigman}")
+
+        self._logger.debug(f"State covariance: {self.P.shape}")
         S = H0 @ self.P @ H0.T + sigman * np.eye(H0.shape[0])
 
         K = self.P @ H0.T @ np.linalg.inv(S)
@@ -69,6 +76,7 @@ class State:
         self.P = (self.P + self.P.T) / 2
 
         self.imu_state.updateIMUcovariance(self.P)
+        self._logger.info(f"Measurment residual and jacobians completed")
 
         return deltax
 
