@@ -4,3 +4,4 @@ from .velocity import Velocity
 from .bias import Bias
 from .covariance import CovarianceMatrix
 from .IMU import IMUState
+from .constants import IMU_STATE_DIMS
