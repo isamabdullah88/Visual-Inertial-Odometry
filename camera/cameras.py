@@ -58,18 +58,15 @@ class CameraStates:
     def update(self):
         return self.feature_tracks.update(self.states)
 
-    @property
-    def r0(self) -> NDArray[np.float64]:
-        return self.feature_tracks.r0
-
-    @property
-    def H0(self) -> NDArray[np.float64]:
-        return self.feature_tracks.H0
-
     def correct(self, deltax: np.ndarray):
-        self._logger.debug(f"Correcting {self.numstates} camera states with deltax: {deltax}")
+        if deltax.shape[0] !=  self._STATE_DIM * self.numstates:
+            self._logger.error(f"Invalid deltax shape for camera states: {deltax.shape}. Expected shape ({self._STATE_DIM * self.numstates},).")
+            raise ValueError("deltax must have the correct shape")
+
+        self._logger.debug(f"Correcting {self.numstates} camera states with deltax: {deltax.shape}")
+
         for i in range(self.numstates):
-            idx = 15 + i * 6
+            idx = i * self._STATE_DIM
+            self._logger.debug(f"Correcting camera state {i} with deltax segment: {deltax[idx:idx + self._STATE_DIM]}")
             self.states[i].quaternion.correct(deltax[idx:idx + 3])
             self.states[i].position.correct(deltax[idx + 3:idx + 6])
-    
