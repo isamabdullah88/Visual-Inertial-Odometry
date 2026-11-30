@@ -12,20 +12,15 @@ from .camera import CameraState
 from .feature_track import FeatureTrack, Point
 import logging
 
-
-setup_logging()
-
-
-
 class FeatureTracks:
     def __init__(self):
         self.tracked_features: list[FeatureTrack] = [] 
 
         self._clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-        self._tracker_params = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
-        # self.tracker = cv2.calcOpticalFlowPyrLK()
-        # self.features = {}
-        self._frame_idx = 0
+        self._tracker_params = dict(winSize=(21, 21), maxLevel=3,
+                                    criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT,
+                                              30, 0.01))
+        
         self.triangulator = Triangulation()
 
         self._logger = logging.getLogger(name=__class__.__name__)
@@ -63,7 +58,6 @@ class FeatureTracks:
         imgprev = self._clahe.apply(imgprev) if imgprev is not None else None
         imgcurr = self._clahe.apply(imgcurr)
 
-        # if f"frame_{self._frame_idx}" not in self.features:
         if imgprev is None or self.numactive_features() == 0:
             features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100, 0.1, 5))
 
@@ -72,16 +66,12 @@ class FeatureTracks:
 
             self._logger.info(f'Features initialized: {features.shape}')
             return
-            # self.features[f"frame_{self._frame_idx}"] = features
-        # else:
-        # Use the previous features as the initial points for tracking
+
         frame_features = self.lastfeatures()
         self._logger.info(f'frame features: {frame_features.shape}')
         
         pts, status, err = cv2.calcOpticalFlowPyrLK(imgprev, imgcurr, frame_features, None, 
                                                     **self._tracker_params)
-        self._frame_idx += 1
-
         for i in range(pts.shape[0]):
             if status[i] == 1:
                 self.tracked_features[i].add_point(Point(camid, np.squeeze(pts[i, :])))
@@ -104,19 +94,6 @@ class FeatureTracks:
             features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100-self.numactive_features(), 0.1, 5, mask=mask))
             for i in range(features.shape[0]):
                 self.tracked_features.append(FeatureTrack(self.numfeatures + i, Point(camid, features[i, :])))
-        # self._logger.info(f'features (tracked): {pts.shape}')
-        # self._logger.info(f'status: {status.shape}')
-        # self._logger.info(f'err: {err.shape}')
-
-        # validpts = pts[status == 1]
-        # self._logger.info(f'validpts: {validpts.shape}')
-        # self._logger.info(f'validpts: {validpts}')
-        # self.features[f"frame_{self._frame_idx}"] = pts[st == 1]
-        # self.features = self.features
-        # print('features (tracked): ', self.features.shape)
-
-        # print("features: ", self.features.keys())
-        # return self.features
     
     def update(self, camstates: list[CameraState]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         r0 = np.array([])
