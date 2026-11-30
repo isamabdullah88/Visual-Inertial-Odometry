@@ -1,6 +1,6 @@
 import cv2
 
-from ..camera.tracking import FeatureTracks
+from ..camera.feature_tracks import FeatureTracks
 from core import logging
 import logging
 

@@ -38,18 +38,18 @@ def plot_trajectory(times_sec = None, est_positions = None, gt_positions = None,
         line=dict(color="royalblue", width=6),
     ))
 
-    # ellipsoid_indices = np.linspace(0, len(est_positions) - 1, 8, dtype=int)
-    # for idx in ellipsoid_indices:
-    #     ex, ey, ez = create_ellipsoid_surface(est_positions[idx], pos_covs[idx], n_sigma=3.0)
-    #     is_first = bool(idx == ellipsoid_indices[0])
-    #     fig_3d.add_trace(go.Surface(
-    #         x=ex, y=ey, z=ez,
-    #         opacity=0.22,
-    #         colorscale=[[0, "crimson"], [1, "crimson"]],
-    #         showscale=False,
-    #         name="3σ Uncertainty Ellipsoid" if is_first else None,
-    #         showlegend=is_first,
-    #     ))
+    ellipsoid_indices = np.linspace(0, len(est_positions) - 1, 8, dtype=int)
+    for idx in ellipsoid_indices:
+        ex, ey, ez = create_ellipsoid_surface(est_positions[idx], pos_covs[idx], n_sigma=3.0)
+        is_first = bool(idx == ellipsoid_indices[0])
+        fig_3d.add_trace(go.Surface(
+            x=ex, y=ey, z=ez,
+            opacity=0.22,
+            colorscale=[[0, "crimson"], [1, "crimson"]],
+            showscale=False,
+            name="3σ Uncertainty Ellipsoid" if is_first else None,
+            showlegend=is_first,
+        ))
 
     fig_3d.update_layout(
         title=dict(text="3D IMU Propagation vs. Ground Truth (with 3σ Covariance Ellipsoids)", x=0.02, y=0.96),
