@@ -27,21 +27,18 @@ class State:
         # Create a new camera state based on the current IMU state
         self.camera_states.addstate(self.imu_state.quaternion, self.imu_state.position, img)
 
-        self._logger.debug(f"Augmenting state with new camera state. Total camera states: {self.camera_states.numstates}")
         # Update the covariance matrix to account for the new camera state. The state count has not increased yet, so we need to calculate the new size of the covariance matrix.
         M = self.imu_state._STATE_DIM + self.camera_states._STATE_DIM * (self.camera_states.numstates)
-        self._logger.debug(f"Augmenting state. New state dimension: {M}")
         J = self.camera_states.jacobian(self.imu_state.quaternion)
-        self._logger.debug(f"Jacobian for new camera state [shape: {J.shape}]")
         I = np.eye(M)
         A = np.zeros((M + self.camera_states._STATE_DIM, M))
-        self._logger.debug(f"Augmenting covariance matrix. New covariance shape: {A.shape}")
-        self._logger.debug(f"Initial covariance matrix [shape: {self.P.shape}]")
         A[0:M, 0:M] = I
         A[M:M + self.camera_states._STATE_DIM, :] = J
         self.P = A @ self.P @ A.T
 
         self.camera_states.increment_numstates()
+
+        self._logger.info(f"Augmented state with new camera state. Total camera states: {self.camera_states.numstates}. Updated covariance matrix shape: {self.P.shape}")
 
     def update(self):
         deltax = self.calc_residual()
@@ -49,7 +46,7 @@ class State:
             self._logger.warning("No valid features to update. Skipping update.")
             return
 
-        self.correct(deltax)
+        # self.correct(deltax)
 
     def calc_residual(self):
 
