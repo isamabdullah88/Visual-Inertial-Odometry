@@ -41,12 +41,12 @@ class State:
     def augment_covariance(self):
         # Update the covariance matrix to account for the new camera state. The state count has not increased yet, 
         # so we need to calculate the new size of the covariance matrix.
-        M = self.imu_state._STATE_DIM + self.camera_states._STATE_DIM * (self.camera_states.numstates - 1)
+        M = self.imu_state.STATE_DIM + self.camera_states.STATE_DIM * (self.camera_states.numstates - 1)
         J = self.camera_states.jacobian(self.imu_state.quaternion)
         I = np.eye(M)
-        A = np.zeros((M + self.camera_states._STATE_DIM, M))
+        A = np.zeros((M + self.camera_states.STATE_DIM, M))
         A[0:M, 0:M] = I
-        A[M:M + self.camera_states._STATE_DIM, :] = J
+        A[M:M + self.camera_states.STATE_DIM, :] = J
         self.P = A @ self.P @ A.T
 
         self._logger.info(f"A shape: {A.shape}, P shape: {self.P.shape}")
@@ -79,18 +79,18 @@ class State:
 
     def correct(self, deltax: NDArray[np.float64]):
         # Correct the IMU state
-        self.imu_state.correctIMU(deltax[:self.imu_state._STATE_DIM])
-        self._logger.debug(f"Correcting IMU state with deltax: {deltax[:self.imu_state._STATE_DIM]}")
+        self.imu_state.correctIMU(deltax[:self.imu_state.STATE_DIM])
+        self._logger.debug(f"Correcting IMU state with deltax: {deltax[:self.imu_state.STATE_DIM]}")
 
         # Correct the camera states
-        self.camera_states.correct(deltax[self.imu_state._STATE_DIM:])
+        self.camera_states.correct(deltax[self.imu_state.STATE_DIM:])
 
 
     def update(self, marginalize: bool = False):
 
         H0, r0 = self.camera_states.update(marginalize)
         
-        if (H0 is not None) and (r0 is not None):
+        if (H0.shape[0] > 0) and (r0.shape[0] > 0):
             
             self._logger.debug(f"Updating state with {self.camera_states.numstates} camera states. H0 shape: {H0.shape}, r0 shape: {r0.shape}")
             
@@ -104,5 +104,5 @@ class State:
             self.camera_states.delete_oldest_state()
             self._logger.info(f"Marginalized oldest camera state. Total camera states: {self.camera_states.numstates}. Updated covariance matrix shape: {self.P.shape}")
 
-            self.P = np.delete(self.P, slice(self.imu_state._STATE_DIM, self.imu_state._STATE_DIM + self.camera_states._STATE_DIM), axis=1)
-            self.P = np.delete(self.P, slice(self.imu_state._STATE_DIM, self.imu_state._STATE_DIM + self.camera_states._STATE_DIM), axis=0)
+            self.P = np.delete(self.P, slice(self.imu_state.STATE_DIM, self.imu_state.STATE_DIM + self.camera_states.STATE_DIM), axis=1)
+            self.P = np.delete(self.P, slice(self.imu_state.STATE_DIM, self.imu_state.STATE_DIM + self.camera_states.STATE_DIM), axis=0)
