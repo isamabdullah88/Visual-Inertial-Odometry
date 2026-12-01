@@ -1,6 +1,5 @@
 from numpy.typing import NDArray
 import numpy as np
-from cv2.typing import MatLike
 import cv2
 
 from imu import IMU_STATE_DIMS
@@ -55,7 +54,7 @@ class FeatureTracks:
 
         return featurescam
 
-    def track(self, camid: int, imgprev: NDArray[np.uint8], imgcurr: NDArray[np.uint8]):
+    def track(self, camid: int, imgprev: NDArray[np.uint8] | None, imgcurr: NDArray[np.uint8]):
 
         if imgprev is not None and imgprev.ndim == 3:
             imgprev = np.array(cv2.cvtColor(imgprev, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
@@ -78,7 +77,7 @@ class FeatureTracks:
             return
 
         frame_features = self.lastfeatures()
-        self._logger.debug(f"Type of frame_features: {type(frame_features)}, dtype: {frame_features.dtype}, shape: {frame_features.shape}")
+        
         pts, status, err = cv2.calcOpticalFlowPyrLK(imgprev, imgcurr, frame_features, None, **self._tracker_params)
         
         for i in range(pts.shape[0]):
@@ -113,17 +112,12 @@ class FeatureTracks:
 
         for feature in features:
             self._logger.info(f"Triangulating and residual computation for feature {feature.featid}.")
-            r0_, H0_ = self.triangulator.triangulate(camstates, feature)
-            if r0_ is None or H0_ is None:
-                self._logger.warning(f"Triangulation failed for feature {feature.featid}.")
-                continue
             
-            r0 = np.concatenate((r0, r0_))
-            H0 = np.vstack((H0, H0_))
+            r0_, H0_ = self.triangulator.triangulate(camstates, feature)
 
-        if r0.size == 0 or H0.shape[0] == 0:
-            self._logger.warning("No valid triangulated features found.")
-            return None, None
+            if (r0_.shape[0] > 0) and (H0_.shape[0] > 0):
+                r0 = np.concatenate((r0, r0_))
+                H0 = np.vstack((H0, H0_))
 
         self.remove_features(features)
         
