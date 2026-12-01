@@ -15,7 +15,7 @@ import logging
 
 class IMUState:
     def __init__(self, quaternion: Quaternion, velocity: Velocity, position: Position, omegabias: Bias, accbias: Bias, covariance: CovarianceMatrix):
-        self._STATE_DIM = IMU_STATE_DIMS
+        self.STATE_DIM = IMU_STATE_DIMS
         self.quaternion = quaternion
         self.velocity = velocity
         self.position = position
@@ -55,4 +55,4 @@ class IMUState:
         self._logger.debug(f"Correcting IMU state.")
 
     def updateIMUcovariance(self, P: NDArray[np.float64]):
-        self.covariance.matrix = P[0:self._STATE_DIM, 0:self._STATE_DIM]
+        self.covariance.matrix = P[0:self.STATE_DIM, 0:self.STATE_DIM]

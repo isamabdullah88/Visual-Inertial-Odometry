@@ -6,9 +6,10 @@ from .camera_state import CameraState
 from .feature_track import FeatureTrack, Point
 
 class Optimizer:
-    def __init__(self, NUM_ITERATIONS: int):
+    def __init__(self, num_iterations: int, convergence_threshold: float):
         self._logger = logging.getLogger(name=__class__.__name__)
-        self._NUM_ITERATIONS = NUM_ITERATIONS
+        self._num_iterations = num_iterations
+        self._convergence_threshold = convergence_threshold
 
     def least_squares2(self, pointi: Point, pointf: Point, Cm_C0_R: NDArray[np.float64], Ci_pos_C0: NDArray[np.float64]) -> float:
         u0, v0 = pointi.undistort().pixel2normalized()
@@ -93,7 +94,7 @@ class Optimizer:
         alpha, beta = z[0], z[1]
 
         cost = np.inf
-        for k in range(self._NUM_ITERATIONS):
+        for k in range(self._num_iterations):
             delpsi, cost = self.gauss_newton_step(feature_track, camstates, alpha, beta, rho)
 
             alpha += delpsi[0]
