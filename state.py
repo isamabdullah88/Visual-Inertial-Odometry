@@ -23,50 +23,34 @@ class State:
         self.imu_state.propagateIMU(dt, angvel, acc)
         self.imu_state.propagateIMUCovariance(dt, angvel, acc)
 
-    def marginalize(self):
-        if self.camera_states.numstates == 0:
-            self._logger.debug("No camera states to marginalize.")
-            return
-
-        # Remove the oldest camera state
-        self.update(marginalize=True)
-
-        self._logger.info(f"Marginalized oldest camera state. Total camera states: {self.camera_states.numstates}. Updated covariance matrix shape: {self.P.shape}")
-
     def augment(self, img: NDArray[np.uint8]):
         # Create a new camera state based on the current IMU state
-        
         self.camera_states.addstate(self.imu_state.quaternion, self.imu_state.position, img)
+
         self._logger.info(f"Augmented state with new camera state. Total camera states: {self.camera_states.numstates}.")
+        self._logger.debug(f"Available camera ids: {[state.id for state in self.camera_states.states]}.")
 
-        self._logger.info(f"Available camera ids: {[state.id for state in self.camera_states.states]}.")
-
-        self._logger.info(f"Covariance matrix shape before augmentation: {self.P.shape}.")
         self.augment_covariance()
-        self._logger.info(f"Covariance matrix shape after augmentation: {self.P.shape}.")
 
         if self.camera_states.exceeds_window():
-            # self._logger.info(f"Camera state window exceeded: {self.camera_states.numstates}. Marginalizing the oldest camera state.")
-            self.marginalize()
-            # exit()
-        # else:
-            # self.camera_states.increment_numstates()
+            self._logger.info(f"Camera state window exceeded: {self.camera_states.numstates}. Marginalizing the oldest camera state.")
+            self.update(marginalize=True)
 
 
 
     def augment_covariance(self):
-        # Update the covariance matrix to account for the new camera state. The state count has not increased yet, so we need to calculate the new size of the covariance matrix.
+        # Update the covariance matrix to account for the new camera state. The state count has not increased yet, 
+        # so we need to calculate the new size of the covariance matrix.
         M = self.imu_state._STATE_DIM + self.camera_states._STATE_DIM * (self.camera_states.numstates - 1)
         J = self.camera_states.jacobian(self.imu_state.quaternion)
         I = np.eye(M)
         A = np.zeros((M + self.camera_states._STATE_DIM, M))
         A[0:M, 0:M] = I
         A[M:M + self.camera_states._STATE_DIM, :] = J
-        self._logger.info(f"A shape: {A.shape}, P shape: {self.P.shape}")
         self.P = A @ self.P @ A.T
 
-        # self.camera_states.increment_numstates()
-        self._logger.info(f"Augmented state with new camera state. Total camera states: {self.camera_states.numstates}. Updated covariance matrix shape: {self.P.shape}")
+        self._logger.info(f"A shape: {A.shape}, P shape: {self.P.shape}")
+        self._logger.info(f"Augmented state with new camera state. Total camera states: {self.camera_states.numstates}.")
 
     
     def update_covariance(self, r0: NDArray[np.float64], H0: NDArray[np.float64]):
