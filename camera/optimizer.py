@@ -47,7 +47,6 @@ class Optimizer:
 
             hi = Ci_C0_R @ np.array([alpha, beta, 1.0]) + rho * Ci_pos_C0
             zi = feature_track.get_point(i).undistort().pixel2normalized()
-            # zi = feature_track.get_point(i).array
 
             ei = zi - hi[0:2] / hi[2]
 
@@ -63,7 +62,6 @@ class Optimizer:
 
             # 2x3 Jacobian of the predicted measurement w.r.t the inverse depth parameters (alpha, beta, rho)
             Ji = Jleft @ Jright
-            # self._logger.debug(f"Jacobian calculated with shape: {Ji.shape} at camera state {camstates[i].id} for feature {feature_track.featid}.")
 
             H += Ji.T @ Ji
             g += Ji.T @ ei
@@ -97,7 +95,6 @@ class Optimizer:
         cost = np.inf
         for k in range(self._NUM_ITERATIONS):
             delpsi, cost = self.gauss_newton_step(feature_track, camstates, alpha, beta, rho)
-            self._logger.debug(f"Gauss-Newton iteration {k}: delpsi: {delpsi}, cost: {cost}, current parameters: alpha: {alpha}, beta: {beta}, rho: {rho}")
 
             alpha += delpsi[0]
             beta += delpsi[1]
@@ -109,7 +106,7 @@ class Optimizer:
             if cost < 1e-8:
                 break
     
-            self._logger.debug(f"Iteration {k}: Gauss-Newton iteration with cost: {cost}, delpsi: {delpsi}, updated parameters: alpha: {alpha}, beta: {beta}, rho: {rho}")
+            self._logger.info(f"ITERATION {k}: Gauss-Newton iteration with cost: {cost}, delpsi: {delpsi}, updated parameters: alpha: {alpha}, beta: {beta}, rho: {rho}")
 
         self._logger.debug(f"Final Gauss-Newton result: alpha: {alpha}, beta: {beta}, rho: {rho}")
         self._logger.info(f"Gauss-Newton completed. Final reprojection error: {cost}")
