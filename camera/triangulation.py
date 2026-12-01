@@ -42,7 +42,6 @@ class Triangulation:
 
         self._logger.info(f"Triangulated feature {feature_track.featid} at global position: {G_posf}")
         self._logger.info(f"Running residual and Jacobian computation for feature {feature_track.featid}.")
-        exit()
 
         r_j = []
         Hf_j = []

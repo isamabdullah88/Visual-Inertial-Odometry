@@ -1,5 +1,6 @@
 
 import numpy as np
+from numpy.typing import NDArray
 from core import EulerAngles, setup_logging
 from imu import Position, Quaternion, euler2quat, quat2euler
 from camera import FeatureTrack, CameraState, Optimizer, Point
@@ -8,91 +9,101 @@ import logging
 setup_logging(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
-def camera_projection(position3d, camera_intrinsics, G_pos_C, C_G_R):
-    """
-    Projects a 3D point into the camera image plane using the camera intrinsics and the camera state (position and orientation).
-    Global frame is assumed to be at [0, 0, 0] with the camera looking along the positive Z-axis.
-    position3d: 3D point in global coordinates (numpy array of shape (3,))
-    camera_intrinsics: Camera intrinsic matrix (numpy array of shape (3, 3))
-    G_pos_C: Position of the camera in global coordinates (numpy array of shape (3,))
-    C_G_R: Rotation matrix from camera to global coordinates (numpy array of shape (3, 3))
-    Returns the projected 2D point in pixel coordinates (numpy array of shape (2,))
-    """
-    x, y, z = position3d
-    if z <= 0:
-        raise ValueError("Point is behind the camera.")
+class CameraModel:
+    def __init__(self, fu: float = 500.0, fv: float = 500.0, cu: float = 320.0, cv: float = 240.0):
+        self.fu = fu
+        self.fv = fv
+        self.cu = cu
+        self.cv = cv
+        self.K = np.array([[fu, 0, cu], [0, fv, cv], [0, 0, 1]])
+
+    def project2px(self, pos3d: NDArray[np.float64], G_pos_C: NDArray[np.float64], C_G_R: NDArray[np.float64], pixnoise: float = 1.0) -> NDArray[np.float64]:
+        """
+        Projects a 3D point into the camera image plane using the camera intrinsics and the camera state (position and orientation).
+        Global frame is assumed to be at [0, 0, 0] with the camera looking along the positive Z-axis.
+        pos3d: 3D point in global coordinates (numpy array of shape (3,))
+        G_pos_C: Position of the camera in global coordinates (numpy array of shape (3,))
+        C_G_R: Rotation matrix from camera to global coordinates (numpy array of shape (3, 3))
+        Returns the projected 2D point in pixel coordinates (numpy array of shape (2,))
+        """
+        x, y, z = pos3d
+        if z <= 0:
+            raise ValueError("Point is behind the camera.")
+        
+        # Transform the 3D point to the camera's coordinate system
+        pos3d_C = C_G_R @ (pos3d - G_pos_C)
+        x, y, z = pos3d_C
+
+        u = (self.K[0, 0] * x / z) + self.K[0, 2] + np.random.normal(0, pixnoise)
+        v = (self.K[1, 1] * y / z) + self.K[1, 2] + np.random.normal(0, pixnoise)
+        
+        return np.array([u, v])
+
+    def px2normalized(self, z: NDArray[np.float64]) -> NDArray[np.float64]:
+        """
+        Converts pixel coordinates to normalized image coordinates using the camera intrinsic matrix.
+        z: 2D point in pixel coordinates (numpy array of shape (2,))
+        Returns the normalized coordinates (numpy array of shape (2,))
+        """
+        u, v = z
+        x_norm = (u - self.cu) / self.fu
+        y_norm = (v - self.cv) / self.fv
+        return np.array([x_norm, y_norm])
     
-    # Transform the 3D point to the camera's coordinate system
-    # x = C_G_R[0, 0] * x + C_G_R[0, 1] * y + C_G_R[0, 2] * z + G_pos_C[0]
-    # y = C_G_R[1, 0] * x + C_G_R[1, 1] * y + C_G_R[1, 2] * z + G_pos_C[1]
-    # z = C_G_R[2, 0] * x + C_G_R[2, 1] * y + C_G_R[2, 2] * z + G_pos_C[2]
-    pos3d_C = C_G_R @ (position3d - G_pos_C)
-    x, y, z = pos3d_C
 
-    u = (camera_intrinsics[0, 0] * x / z) + camera_intrinsics[0, 2]
-    v = (camera_intrinsics[1, 1] * y / z) + camera_intrinsics[1, 2]
-    
-    return np.array([u, v])
-
-def pix2normalized(z, K):
-    """
-    Converts pixel coordinates to normalized image coordinates using the camera intrinsic matrix.
-    z: 2D point in pixel coordinates (numpy array of shape (2,))
-    K: Camera intrinsic matrix (numpy array of shape (3, 3))
-    Returns the normalized coordinates (numpy array of shape (2,))
-    """
-    u, v = z
-    fx = K[0, 0]
-    fy = K[1, 1]
-    cx = K[0, 2]
-    cy = K[1, 2]
-
-    x_norm = (u - cx) / fx
-    y_norm = (v - cy) / fy
-
-    return np.array([x_norm, y_norm])
-
-# Assume three camera states and a feature track with points observed in those states
+# Camera states simulating a moving camera observing a 3D point
 camstates = [
     CameraState(id=0, position=Position(np.array([0.0, 0, 0])), quaternion=euler2quat(EulerAngles(np.array([0, 0, 0])))),
-    CameraState(id=1, position=Position(np.array([0.5, 0, 0])), quaternion=euler2quat(EulerAngles(np.array([-0.1, 0, 0])))),
-    CameraState(id=2, position=Position(np.array([1.0, 0, 0])), quaternion=euler2quat(EulerAngles(np.array([-0.2, 0, 0]))))
+    CameraState(id=1, position=Position(np.array([0.5, 0.1, 0])), quaternion=euler2quat(EulerAngles(np.array([-0.1, 0.1, 0])))),
+    CameraState(id=2, position=Position(np.array([1.0, 0, 0])), quaternion=euler2quat(EulerAngles(np.array([-0.2, -0.2, 0])))),
+    CameraState(id=3, position=Position(np.array([1.0, 0.2, 0.1])), quaternion=euler2quat(EulerAngles(np.array([-0.2, -0.2, 0])))),
+    CameraState(id=4, position=Position(np.array([1.2, 0.2, 0.2])), quaternion=euler2quat(EulerAngles(np.array([-0.2, -0.1, 0.1]))))
 ]
 
-position3d = np.array([1.0, 0.5, 5.0])  # A point in front of the cameras
-camera_intrinsics = np.array([[500, 0, 320], [0, 500, 240], [0, 0, 1]])  # Example intrinsics
+position3d = np.array([1.0, 0.5, 2.0])  # A point in front of the cameras
 
-G_pos_C = camstates[0].position.array
-C_G_R = camstates[0].quaternion.rotationmat()
+camera = CameraModel(fu=500, fv=500, cu=320, cv=240)
 
-z0 = camera_projection(position3d, camera_intrinsics, G_pos_C, C_G_R)
-logger.debug(f"Camera 0 projected point: {z0}")
+# G_pos_C = camstates[0].position.array
+# C_G_R = camstates[0].quaternion.rotationmat()
 
-znorm0 = pix2normalized(z0, camera_intrinsics)
-feature_track = FeatureTrack(1, Point(camid=0, array=znorm0))
+# z0 = camera_projection(position3d, camera_intrinsics, G_pos_C, C_G_R)
+# logger.debug(f"Camera 0 projected point: {z0}")
 
-pixel_obs = [znorm0.copy()]
-for i in range(1, len(camstates)):
+# znorm0 = pix2normalized(z0, camera_intrinsics)
+# feature_track = FeatureTrack(1, Point(camid=0, array=znorm0))
+
+# pixel_obs = [znorm0.copy()]
+feature_track = None
+normpixel_measurements = []
+for i in range(len(camstates)):
     G_pos_C = camstates[i].position.array
     C_G_R = camstates[i].quaternion.rotationmat()
-    z = camera_projection(position3d, camera_intrinsics, G_pos_C, C_G_R)
+    
+    z = camera.project2px(position3d, G_pos_C, C_G_R, pixnoise=1.0)
+    
     logger.debug(f"Camera {i} projected point: {z}")
 
-    znorm = pix2normalized(z, camera_intrinsics)
+    znorm = camera.px2normalized(z)
     logger.debug(f"Camera {i} normalized point: {znorm}")
-    feature_track.add_point(Point(camid=i, array=znorm))
-    pixel_obs.append(znorm.copy())
+
+    if feature_track is None:
+        feature_track = FeatureTrack(featid=1, initpt=Point(camid=i, array=znorm))
+    else:
+        feature_track.add_point(Point(camid=i, array=znorm))
+
+    normpixel_measurements.append(znorm.copy())
 
 
 optimizer = Optimizer(NUM_ITERATIONS=10)
 
-C2_C0_R = camstates[2].quaternion.rotationmat()
-C2_pos_C0 = camstates[2].quaternion.rotationmat() @ (camstates[0].position.array - camstates[2].position.array)
-rho = optimizer.least_squares2(feature_track.points[0], feature_track.points[2], C2_C0_R, C2_pos_C0)
-logger.debug(f"Initial guess for Z: {1/rho}")
-recovered_pos3d = np.ones(3,)
-recovered_pos3d[:2] = znorm0
-recovered_pos3d *= 1/rho
+# C2_C0_R = camstates[2].quaternion.rotationmat()
+# C2_pos_C0 = camstates[2].quaternion.rotationmat() @ (camstates[0].position.array - camstates[2].position.array)
+# rho = optimizer.least_squares2(feature_track.points[0], feature_track.points[2], C2_C0_R, C2_pos_C0)
+
+C0_posf = optimizer.gauss_newton(feature_track, camstates)
+
+logger.debug(f"Final optimized position in camera 0 frame: {C0_posf}")
 
 
 
@@ -100,4 +111,4 @@ recovered_pos3d *= 1/rho
 
 from .optimizer_visualize import visualize_scene_plotly
 
-visualize_scene_plotly(camstates, camera_intrinsics, pixel_obs, position3d, recovered_pos3d)
+visualize_scene_plotly(camstates, camera.K, normpixel_measurements, position3d, C0_posf)
