@@ -52,7 +52,7 @@ class IMUState:
         self.omegabias.correct(deltax[9:12])
         self.accbias.correct(deltax[12:15])
 
-        self._logger.debug(f"Correcting IMU state with deltax: {deltax[0:15]}")
+        self._logger.debug(f"Correcting IMU state.")
 
     def updateIMUcovariance(self, P: NDArray[np.float64]):
         self.covariance.matrix = P[0:self._STATE_DIM, 0:self._STATE_DIM]
