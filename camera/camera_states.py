@@ -87,6 +87,5 @@ class CameraStates:
 
         for i in range(self.numstates):
             idx = i * self.STATE_DIM
-            self._logger.debug(f"Correcting camera state {i} with deltax segment: {deltax[idx:idx + self.STATE_DIM]}")
             self.states[i].quaternion.correct(deltax[idx:idx + 3])
             self.states[i].position.correct(deltax[idx + 3:idx + 6])
