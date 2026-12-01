@@ -17,10 +17,10 @@ class Triangulation:
     def __init__(self):
         self._logger = logging.getLogger(name=__class__.__name__)
 
-    def id2stateidx(self, id: int, states: list[CameraState]) -> int:
+    def id2state(self, id: int, states: list[CameraState]) -> CameraState:
         for i, state in enumerate(states):
             if state.id == id:
-                return i
+                return state
             
         self._logger.error(f"Camera state with id {id} not found.")
         raise ValueError(f"Camera state with id {id} not found.")
@@ -33,7 +33,7 @@ class Triangulation:
             self._logger.warning(f"Feature track {feature_track.featid} has less than {MIN_NUM_POINTS_FOR_TRIANGULATION} points. Skipping triangulation.")
             return None, None
 
-        viewed_camstates = [camstates[self.id2stateidx(point.camid, camstates)] for point in feature_track.points]
+        viewed_camstates = [self.id2state(point.camid, camstates) for point in feature_track.points]
         self._logger.info(f"Triangulating feature track {feature_track.featid} with {feature_track.numpoints} points across {len(viewed_camstates)} observed camera states.")
 
         optimizer = Optimizer(NUM_ITERATIONS=10)
@@ -85,5 +85,7 @@ class Triangulation:
         r0 = (Aj.T @ r_j).reshape(-1)
         H0 = Aj.T @ Hx_j
         self._logger.info(f"Computed residuals and Jacobians for feature {feature_track.featid}. Residual shape: {r0.shape}, Jacobian shape: {H0.shape}")
+        # feature_track.deactivate()
+        # self._logger.info(f"Feature {feature_track.featid} deactivated after triangulation.")
         
         return r0, H0
