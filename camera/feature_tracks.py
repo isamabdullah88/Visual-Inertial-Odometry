@@ -105,7 +105,7 @@ class FeatureTracks:
             if r0_ is None or H0_ is None:
                 self._logger.warning(f"Triangulation failed for feature {feature.featid}.")
                 continue
-
+            
             r0 = np.concatenate((r0, r0_))
             H0 = np.vstack((H0, H0_))
 

@@ -46,7 +46,7 @@ class State:
             self._logger.warning("No valid features to update. Skipping update.")
             return
 
-        # self.correct(deltax)
+        self.correct(deltax)
 
     def calc_residual(self):
 
@@ -60,8 +60,6 @@ class State:
             self._logger.warning("No valid features to update. Skipping update.")
             return np.zeros((0,))
 
-        # H0 = self.camera_states.H0
-        # r0 = self.camera_states.r0
         self._logger.debug(f"Updating state with {self.camera_states.numstates} camera states. H0 shape: {H0.shape}, r0 shape: {r0.shape}")
 
         sigman = self.camera_states.sigma_noise
@@ -73,7 +71,7 @@ class State:
         K = self.P @ H0.T @ np.linalg.inv(S)
 
         deltax = K @ r0
-        self._logger.debug(f"Correction delta in state: {deltax.shape}")
+        self._logger.info(f"Correction delta in state: {deltax.shape}")
 
         leftP = (np.eye(self.P.shape[0]) - K @ H0)
         self.P = leftP @ self.P @ leftP.T + sigman * K @ K.T

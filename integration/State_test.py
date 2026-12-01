@@ -8,8 +8,8 @@ from imu import IMUState
 from imu import Quaternion, Velocity, Position, Bias, CovarianceMatrix
 from state import State
 
-from .euroc import EuRoCDataset
-from .visualize import plot_trajectory
+from datasets import EuRoCDataset
+from .state_visualize import plot_trajectory
 
 setup_logging(level=logging.DEBUG)
 logger = logging.getLogger()
@@ -85,7 +85,9 @@ for i in range(N_STEPS):
     logger.info("\n")
 
     times_sec.append(timestamp * 1e-9)
-    est_positions.append(state.imu_state.position.array.copy())
+    estpos = state.imu_state.position.array.copy()
+    est_positions.append(estpos)
+    logger.info(f"Estimated Position -> x: {estpos[0]:.6f}, y: {estpos[1]:.6f}, z: {estpos[2]:.6f}")
 
     gtdata = dataset.gtreadings()
     gt_positions.append(gtdata["position"].copy())
@@ -100,4 +102,7 @@ est_positions = np.array(est_positions)
 gt_positions = np.array(gt_positions)
 pos_covs = np.array(pos_covs)
 
-plot_trajectory(times_sec, est_positions, gt_positions, pos_covs)
+from .imu_test import imu_test
+imu_positions = imu_test(N_STEPS)
+
+plot_trajectory(times_sec, gt_positions, imu_positions, est_positions, pos_covs)

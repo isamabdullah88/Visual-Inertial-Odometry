@@ -48,13 +48,14 @@ class Triangulation:
         Hx_j = np.zeros((2*feature_track.numpoints, IMU_STATE_DIMS + CAM_STATE_DIMS * len(camstates)))
 
         for i in range(feature_track.numpoints):
+            self._logger.info(f"Computing residuals and Jacobians for feature {feature_track.featid} at camera state {viewed_camstates[i].id}.")
             Ci_G_R = viewed_camstates[i].quaternion.rotationmat()
             G_pos_Ci = viewed_camstates[i].position.array
 
             Ci_posf = Ci_G_R @ (G_posf - G_pos_Ci)
             xhat, yhat, zhat = Ci_posf
 
-            zi = feature_track.get_point(i).array
+            zi = feature_track.get_point(i).undistort().pixel2normalized()
             zihat = np.array([xhat/zhat, yhat/zhat])
 
             ri = zi - zihat
@@ -77,8 +78,12 @@ class Triangulation:
 
         U, Sigma, Vt = np.linalg.svd(Hf_j)
         Aj = U[:, 3:]
+
+        zeros = Aj.T @ Hf_j
+        self._logger.debug(f"Aj is left null space of Hf_j: {np.sum(zeros)}")
         
         r0 = (Aj.T @ r_j).reshape(-1)
         H0 = Aj.T @ Hx_j
+        self._logger.info(f"Computed residuals and Jacobians for feature {feature_track.featid}. Residual shape: {r0.shape}, Jacobian shape: {H0.shape}")
         
         return r0, H0
