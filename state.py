@@ -27,23 +27,28 @@ class State:
         # Create a new camera state based on the current IMU state
         self.camera_states.addstate(self.imu_state.quaternion, self.imu_state.position, img)
 
-        self._logger.debug(f"Augmenting state with new camera state. Total camera states: {self.camera_states.numstates}")
         # Update the covariance matrix to account for the new camera state. The state count has not increased yet, so we need to calculate the new size of the covariance matrix.
         M = self.imu_state._STATE_DIM + self.camera_states._STATE_DIM * (self.camera_states.numstates)
-        self._logger.debug(f"Augmenting state. New state dimension: {M}")
         J = self.camera_states.jacobian(self.imu_state.quaternion)
-        self._logger.debug(f"Jacobian for new camera state [shape: {J.shape}]")
         I = np.eye(M)
         A = np.zeros((M + self.camera_states._STATE_DIM, M))
-        self._logger.debug(f"Augmenting covariance matrix. New covariance shape: {A.shape}")
-        self._logger.debug(f"Initial covariance matrix [shape: {self.P.shape}]")
         A[0:M, 0:M] = I
         A[M:M + self.camera_states._STATE_DIM, :] = J
         self.P = A @ self.P @ A.T
 
         self.camera_states.increment_numstates()
 
+        self._logger.info(f"Augmented state with new camera state. Total camera states: {self.camera_states.numstates}. Updated covariance matrix shape: {self.P.shape}")
+
     def update(self):
+        deltax = self.calc_residual()
+        if deltax.size == 0:
+            self._logger.warning("No valid features to update. Skipping update.")
+            return
+
+        # self.correct(deltax)
+
+    def calc_residual(self):
 
         if not self.camera_states.toupdate():
             self._logger.debug("No tracked features to update. Skipping update.")
@@ -68,6 +73,7 @@ class State:
         K = self.P @ H0.T @ np.linalg.inv(S)
 
         deltax = K @ r0
+        self._logger.debug(f"Correction delta in state: {deltax.shape}")
 
         leftP = (np.eye(self.P.shape[0]) - K @ H0)
         self.P = leftP @ self.P @ leftP.T + sigman * K @ K.T
@@ -83,8 +89,8 @@ class State:
 
     def correct(self, deltax: NDArray[np.float64]):
         # Correct the IMU state
-        self.imu_state.correctIMU(deltax[0:15])
-        self._logger.debug(f"Correcting IMU state with deltax: {deltax[0:15]}")
+        self.imu_state.correctIMU(deltax[:self.imu_state._STATE_DIM])
+        self._logger.debug(f"Correcting IMU state with deltax: {deltax[:self.imu_state._STATE_DIM]}")
 
         # Correct the camera states
-        self.camera_states.correct(deltax[15:])
+        self.camera_states.correct(deltax[self.imu_state._STATE_DIM:])

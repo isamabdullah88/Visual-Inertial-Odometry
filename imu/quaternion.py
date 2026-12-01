@@ -3,10 +3,15 @@ from core.datatypes import EulerAngles
 from imu.omega import Omega
 from numpy.typing import NDArray
 
+import logging
+
 class Quaternion:
     # JPL convention: q = [x, y, z, w]
     def __init__(self, quat: NDArray[np.float64]):
-        if quat.shape != (4,):
+        self._logger = logging.getLogger(__name__)
+
+        if quat.shape[0] != 4:
+            self._logger.error(f"Invalid quaternion shape: {quat.shape}. Expected shape (4,).")
             raise ValueError("Quaternion must be a 4-element array")
         self.array = quat
 
@@ -46,6 +51,7 @@ class Quaternion:
     def normalize(self):
         norm = np.linalg.norm(self.array)
         if norm == 0:
+            self._logger.error("Attempted to normalize a zero quaternion.")
             raise ValueError("Cannot normalize a zero quaternion")
         self.array /= norm
 
@@ -61,7 +67,8 @@ class Quaternion:
         self.normalize()
 
     def correct(self, deltax: NDArray[np.float64]):
-        if deltax.shape != (3,):
+        if deltax.shape[0] != 3:
+            self._logger.error(f"Invalid deltax shape for quaternion correction: {deltax.shape}. Expected shape (3,).")
             raise ValueError("deltax must be a 3-element array")
         deltaquat = 1/(1 + 1/4 * np.dot(deltax, deltax)) * np.array([deltax[0], deltax[1], deltax[2], 1.0])
         self.array = (Quaternion(deltaquat) * self).array

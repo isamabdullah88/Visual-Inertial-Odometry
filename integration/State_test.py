@@ -41,15 +41,11 @@ IMUstate = IMUState(
 
 state = State(IMUstate)
 
-# 3. Propagate IMU state & covariance and log trajectory
-N_STEPS = 400  # 2.0 seconds at 200 Hz
+N_STEPS = 100
 times_sec = []
 est_positions = []
 gt_positions = []
 pos_covs = []
-
-# timestamp_p = dataset.synchronized_readings()[0]["timestamp"]
-# timestamp_init = timestamp_p
 
 for i in range(N_STEPS):
     readings = dataset.synchronized_readings()
@@ -83,7 +79,10 @@ for i in range(N_STEPS):
 
     # Update the state with the camera measurements if there are tracked features
     state.update()
-    # Ground truth corresponding to t_imu[i + 1]
+
+    logger.info("\n")
+    logger.info(f"--------Step {i + 1}/{N_STEPS}: dt={dt:.6f}s, t={timestamp * 1e-9:.6f}s--------")
+    logger.info("\n")
 
     times_sec.append(timestamp * 1e-9)
     est_positions.append(state.imu_state.position.array.copy())
@@ -92,12 +91,7 @@ for i in range(N_STEPS):
     gt_positions.append(gtdata["position"].copy())
     # Mourikis ordering: [q(0:3), bg(3:6), v(6:9), ba(9:12), p(12:15)]
     poscov = state.P_IMU[12:15, 12:15].copy()
-    # velcov = imuState.covariance.velocitycov().copy()
-    # oricov = imuState.covariance.orientationcov().copy()
-    # print(f"Step {i - imu_start_idx + 1}/{N_STEPS}: dt={dt:.6f}s, t={times_sec[-1]:.6f}s")
-    # print(f"Position Covariance: x:{poscov[0,0]:.6f}, y:{poscov[1,1]:.6f}, z:{poscov[2,2]:.6f}")
-    # print(f"Velocity Covariance: x:{velcov[0,0]:.6f}, y:{velcov[1,1]:.6f}, z:{velcov[2,2]:.6f}")
-    # print(f"Orientation Covariance: x:{oricov[0,0]:.6f}, y:{oricov[1,1]:.6f}, z:{oricov[2,2]:.6f}")
+    
     pos_covs.append(poscov)
     timestamp_init = timestamp
 

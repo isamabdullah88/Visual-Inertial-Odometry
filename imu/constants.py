@@ -14,4 +14,4 @@ class NoiseAcc:
     BIAS: ClassVar[float] = (3.0000e-3)**2
 
 
-IMU_STATE_DIMS: int = 15
+IMU_STATE_DIMS: int = 15 # IMU state dimensions treating quaternion as 3 DoF (error state representation)
