@@ -3,7 +3,7 @@ from numpy.typing import NDArray
 
 from .constants import CAM_STATE_DIMS, MIN_NUM_POINTS_FOR_TRIANGULATION
 from imu import Position, IMU_STATE_DIMS
-from .camera import CameraState
+from .camera_state import CameraState
 from .optimizer import Optimizer
 from .feature_track import FeatureTrack
 import logging

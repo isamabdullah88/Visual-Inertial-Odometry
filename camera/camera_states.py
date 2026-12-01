@@ -5,7 +5,7 @@ from imu import Position, Quaternion, IMU_STATE_DIMS
 from .constants import CAM_STATE_DIMS, NUM_RUNNING_CAMERA_STATES
 from .sensor import _CameraSensor
 from .feature_tracks import FeatureTracks
-from .camera import CameraState
+from .camera_state import CameraState
 import logging
 
 

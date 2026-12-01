@@ -6,7 +6,7 @@ import cv2
 from imu import IMU_STATE_DIMS
 from .triangulation import Triangulation
 from .constants import CAM_STATE_DIMS, NUM_ACTIVE_FEATURES_THRESHOLD
-from .camera import CameraState
+from .camera_state import CameraState
 from .feature_track import FeatureTrack, Point
 import logging
 

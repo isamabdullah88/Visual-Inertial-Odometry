@@ -2,7 +2,7 @@ import numpy as np
 from numpy.typing import NDArray
 import logging
 
-from .camera import CameraState
+from .camera_state import CameraState
 from .feature_track import FeatureTrack, Point
 
 class Optimizer:
