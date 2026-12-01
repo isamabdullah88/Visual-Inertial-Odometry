@@ -1,7 +1,7 @@
 import numpy as np
-
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+
 
 def create_ellipsoid_surface(center: np.ndarray, cov_3x3: np.ndarray, n_sigma: float = 3.0, n_pts: int = 20):
     eigvals, eigvecs = np.linalg.eigh(cov_3x3)
@@ -17,13 +17,20 @@ def create_ellipsoid_surface(center: np.ndarray, cov_3x3: np.ndarray, n_sigma: f
     return pts[:, :, 0], pts[:, :, 1], pts[:, :, 2]
 
 
-def plot_trajectory(times_sec = None, est_positions = None, gt_positions = None, pos_covs = None):
-    if times_sec is None or est_positions is None or gt_positions is None or pos_covs is None:
-        raise ValueError("All input arrays must be provided and not None.")
+def plot_trajectory(
+    times_sec: np.ndarray = None,
+    gt_positions: np.ndarray = None,
+    imu_positions: np.ndarray = None,
+    est_positions: np.ndarray = None,
+    pos_covs: np.ndarray = None,
+):
+    if any(arr is None for arr in (times_sec, gt_positions, imu_positions, est_positions, pos_covs)):
+        raise ValueError("All input arrays (times_sec, gt_positions, imu_positions, est_positions, pos_covs) must be provided.")
 
-    if not (len(times_sec) == len(est_positions) == len(gt_positions) == len(pos_covs)):
+    if not (len(times_sec) == len(gt_positions) == len(imu_positions) == len(est_positions) == len(pos_covs)):
         raise ValueError("All input arrays must have the same length.")
-    # --- Figure 1: Full-Screen 3D Trajectory + 3σ Covariance Ellipsoids ---
+
+    # --- Figure 1: Full-Screen 3D Trajectory + Filter 3σ Covariance Ellipsoids ---
     fig_3d = go.Figure()
 
     fig_3d.add_trace(go.Scatter3d(
@@ -33,26 +40,32 @@ def plot_trajectory(times_sec = None, est_positions = None, gt_positions = None,
     ))
 
     fig_3d.add_trace(go.Scatter3d(
+        x=imu_positions[:, 0], y=imu_positions[:, 1], z=imu_positions[:, 2],
+        mode="lines", name="IMU Propagated (Open-Loop)",
+        line=dict(color="darkorange", width=4, dash="dash"),
+    ))
+
+    fig_3d.add_trace(go.Scatter3d(
         x=est_positions[:, 0], y=est_positions[:, 1], z=est_positions[:, 2],
-        mode="lines", name="IMU Propagated Position",
+        mode="lines", name="MSCKF Filter Estimate",
         line=dict(color="royalblue", width=6),
     ))
 
-    ellipsoid_indices = np.linspace(0, len(est_positions) - 1, 8, dtype=int)
-    for idx in ellipsoid_indices:
-        ex, ey, ez = create_ellipsoid_surface(est_positions[idx], pos_covs[idx], n_sigma=3.0)
-        is_first = bool(idx == ellipsoid_indices[0])
-        fig_3d.add_trace(go.Surface(
-            x=ex, y=ey, z=ez,
-            opacity=0.22,
-            colorscale=[[0, "crimson"], [1, "crimson"]],
-            showscale=False,
-            name="3σ Uncertainty Ellipsoid" if is_first else None,
-            showlegend=is_first,
-        ))
+    # ellipsoid_indices = np.linspace(0, len(est_positions) - 1, 8, dtype=int)
+    # for idx in ellipsoid_indices:
+    #     ex, ey, ez = create_ellipsoid_surface(est_positions[idx], pos_covs[idx], n_sigma=3.0)
+    #     is_first = bool(idx == ellipsoid_indices[0])
+    #     fig_3d.add_trace(go.Surface(
+    #         x=ex, y=ey, z=ez,
+    #         opacity=0.22,
+    #         colorscale=[[0, "crimson"], [1, "crimson"]],
+    #         showscale=False,
+    #         name="Filter 3σ Uncertainty Ellipsoid" if is_first else None,
+    #         showlegend=is_first,
+    #     ))
 
     fig_3d.update_layout(
-        title=dict(text="3D IMU Propagation vs. Ground Truth (with 3σ Covariance Ellipsoids)", x=0.02, y=0.96),
+        title=dict(text="3D Trajectory: Ground Truth vs. IMU Propagation vs. MSCKF Estimate", x=0.02, y=0.96),
         autosize=False,
         width=1000,
         height=650,
@@ -69,8 +82,7 @@ def plot_trajectory(times_sec = None, est_positions = None, gt_positions = None,
 
     fig_3d.show(config={"responsive": True})
 
-
-    # --- Figure 2: Full-Width Position X, Y, Z & ±3σ Uncertainty Cone Over Time ---
+    # --- Figure 2: Position X, Y, Z & Filter ±3σ Uncertainty Cone Over Time ---
     sigma_xyz = np.sqrt(np.diagonal(pos_covs, axis1=1, axis2=2))
     axis_labels = ["X (m)", "Y (m)", "Z (m)"]
 
@@ -87,27 +99,34 @@ def plot_trajectory(times_sec = None, est_positions = None, gt_positions = None,
             fill="toself",
             fillcolor="rgba(65, 105, 225, 0.2)",
             line=dict(color="rgba(255,255,255,0)"),
-            name="±3σ Covariance Bound",
-            showlegend=(ax_i == 0),
-        ), row=row, col=1)
-
-        fig_ts.add_trace(go.Scatter(
-            x=times_sec, y=est_positions[:, ax_i],
-            mode="lines", name="IMU Estimate",
-            line=dict(color="royalblue", width=2.5),
+            name="Filter ±3σ Bound",
             showlegend=(ax_i == 0),
         ), row=row, col=1)
 
         fig_ts.add_trace(go.Scatter(
             x=times_sec, y=gt_positions[:, ax_i],
             mode="lines", name="Ground Truth",
-            line=dict(color="black", width=2.5, dash="dash"),
+            line=dict(color="black", width=2.5),
+            showlegend=(ax_i == 0),
+        ), row=row, col=1)
+
+        fig_ts.add_trace(go.Scatter(
+            x=times_sec, y=imu_positions[:, ax_i],
+            mode="lines", name="IMU Propagated",
+            line=dict(color="darkorange", width=2.0, dash="dash"),
+            showlegend=(ax_i == 0),
+        ), row=row, col=1)
+
+        fig_ts.add_trace(go.Scatter(
+            x=times_sec, y=est_positions[:, ax_i],
+            mode="lines", name="MSCKF Estimate",
+            line=dict(color="royalblue", width=2.5),
             showlegend=(ax_i == 0),
         ), row=row, col=1)
 
     fig_ts.update_xaxes(title_text="Time (s)", row=3, col=1)
     fig_ts.update_layout(
-        title=dict(text="IMU Position & Growing ±3σ Uncertainty vs. Ground Truth", x=0.02),
+        title=dict(text="Position Estimates & Filter ±3σ Uncertainty vs. Ground Truth", x=0.02),
         autosize=True,
         width=1000,
         height=700,
