@@ -53,9 +53,6 @@ class CameraStates:
     def exceeds_window(self) -> bool:
         return self.numstates > NUM_RUNNING_CAMERA_STATES
 
-    def toupdate(self) -> bool:
-        return self.feature_tracks.numlost_features() >= 1
-
     def jacobian(self, quaternion: Quaternion):
         # Jacobian of the camera state with respect to the IMU state and the camera state itself.
         # The number of states is decremented by 1 because the new camera state has not been added yet.
@@ -68,15 +65,14 @@ class CameraStates:
 
     def update(self, marginalize: bool):
         if marginalize:
-            self._logger.info("Marginalizing the oldest camera state.")
+            self._logger.info("Marginalizing the oldest camera state to maintain {NUM_RUNNING_CAMERA_STATES} sliding window of states.")
             oldest_state = self.states[0]
             features = self.feature_tracks.features_in_camera(oldest_state.id)
-            # states = self.states[:-1]
+            
             self._logger.info(f"Residualizing {len(features)} features observed across {len(self.states)} camera states for update.")
         else:
             self._logger.info("Residualizing all complete features without marginalization.")
             features = self.feature_tracks.complete_features()
-            # states = self.states
 
         r0, H0 = self.feature_tracks.residualize(features, self.states)
 
