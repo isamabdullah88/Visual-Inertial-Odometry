@@ -50,10 +50,6 @@ class CameraStates:
         self._logger.info(f"Deleted oldest camera state with id {oldest_state.id}.")
         self.numstates -= 1
 
-    def increment_numstates(self):
-        self.numstates += 1
-        self._logger.info(f"Incremented number of camera states to {self.numstates}.")
-
     def exceeds_window(self) -> bool:
         return self.numstates > NUM_RUNNING_CAMERA_STATES
 
