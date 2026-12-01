@@ -40,10 +40,10 @@ class FeatureTracks:
         return np.expand_dims(frame_features, axis=1)
 
     def remove_features(self, features: list[FeatureTrack]):
+        self._logger.info(f"Removing features after being tracked.")
         for feature in features:
             if feature in self.tracked_features:
                 self.tracked_features.remove(feature)
-                self._logger.info(f"Removed feature {feature.featid} from tracked features.")
 
     def features_in_camera(self, camid: int) -> list[FeatureTrack]:
         # Returns a list of features that were observed in the specified camera state (camid).
