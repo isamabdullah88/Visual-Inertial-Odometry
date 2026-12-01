@@ -25,9 +25,6 @@ class FeatureTracks:
     def numfeatures(self) -> int:
         return len(self.tracked_features)
 
-    def numlost_features(self) -> int:
-        return sum(1 for feature in self.tracked_features if not feature._active)
-
     def complete_features(self) -> list[FeatureTrack]:
         return [feature for feature in self.tracked_features if not feature._active]
 
