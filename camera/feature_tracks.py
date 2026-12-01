@@ -43,6 +43,21 @@ class FeatureTracks:
                     frame_features = np.vstack((frame_features, np.array(trackfeat.points[-1].array.copy(), dtype=np.float32)))
         return np.expand_dims(frame_features, axis=1)
 
+    def remove_features(self, features: list[FeatureTrack]):
+        for feature in features:
+            if feature in self.tracked_features:
+                self.tracked_features.remove(feature)
+                self._logger.info(f"Removed feature {feature.featid} from tracked features.")
+
+    def features_in_camera(self, camid: int) -> list[FeatureTrack]:
+        # Returns a list of features that were observed in the specified camera state (camid).
+        featurescam = []
+        for feature in self.tracked_features:
+            if feature.points[0].camid == camid:
+                featurescam.append(feature)
+
+        return featurescam
+
     def track(self, camid: int, imgprev: NDArray[np.uint8], imgcurr: NDArray[np.uint8]):
 
         if imgprev is not None and imgprev.ndim == 3:
@@ -94,12 +109,12 @@ class FeatureTracks:
         self._logger.info(f"Tracking features for camera {camid}. Active features: {self.numactive_features()}. Total features: {self.numfeatures}.")
 
     
-    def update(self, camstates: list[CameraState]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    def residualize(self, features: list[FeatureTrack], camstates: list[CameraState]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         # Triangulate all complete features and return the residuals and Jacobians for the update step
         r0 = np.array([])
         H0 = np.empty((0, IMU_STATE_DIMS + CAM_STATE_DIMS * len(camstates)))
 
-        for feature in self.complete_features():
+        for feature in features:
             self._logger.info(f"Triangulating and residual computation for feature {feature.featid}.")
             r0_, H0_ = self.triangulator.triangulate(camstates, feature)
             if r0_ is None or H0_ is None:
@@ -112,5 +127,7 @@ class FeatureTracks:
         if r0.size == 0 or H0.shape[0] == 0:
             self._logger.warning("No valid triangulated features found.")
             return None, None
+
+        self.remove_features(features)
         
         return H0, r0
