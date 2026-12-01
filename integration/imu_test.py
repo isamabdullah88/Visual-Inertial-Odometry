@@ -13,9 +13,6 @@ def imu_test(N_STEPS: int):
     gt_path = "../Datasets/machine_hall/MH_01_easy/mav0/state_groundtruth_estimate0/data.csv"
     imu_path = "../Datasets/machine_hall/MH_01_easy/mav0/imu0/data.csv"
 
-    setup_logging()
-    logger = logging.getLogger()
-
     gtdata = pd.read_csv(gt_path)
     imudata = pd.read_csv(imu_path)
 
@@ -115,3 +112,10 @@ def imu_test(N_STEPS: int):
     # plot_trajectory(times_sec, gt_positions, est_positions, pos_covs)
     return est_positions
 
+
+
+if __name__ == "__main__":
+    setup_logging()
+    logger = logging.getLogger(__name__)
+    N_STEPS = 400
+    imu_test(N_STEPS)

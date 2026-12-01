@@ -41,7 +41,7 @@ IMUstate = IMUState(
 
 state = State(IMUstate)
 
-N_STEPS = 100
+N_STEPS = 2000
 times_sec = []
 est_positions = []
 gt_positions = []
