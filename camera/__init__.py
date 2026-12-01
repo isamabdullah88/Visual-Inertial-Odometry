@@ -1,5 +1,5 @@
-from .camera import CameraState
-from .cameras import CameraStates
+from .camera_state import CameraState
+from .camera_states import CameraStates
 from .sensor import _CameraSensor
 from .constants import CAM_STATE_DIMS
 from .optimizer import Optimizer

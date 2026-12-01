@@ -19,7 +19,7 @@ def pixels_to_normalized(pixels, K):
 
 import numpy as np
 import plotly.graph_objects as go
-from camera.camera import CameraState
+from camera.camera_state import CameraState
 
 
 def visualize_scene_plotly(

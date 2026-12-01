@@ -19,7 +19,7 @@ class _CameraSensor:
     intrinsics: tuple[float, ...] = (457.587, 456.134, 379.999, 255.238) #fu, fv, cu, cv
     distortion_model: str = "radial-tangential"
     distortion_coefficients: tuple[float, ...] = (-0.28368365,  0.07451284, -0.00010473, -3.55590700e-05)
-    noise_density: float = 2.5
+    noise_density: float = 5.5
 
     def __post_init__(self):
         self.extrinsics.flags.writeable = False

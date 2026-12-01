@@ -1,12 +1,11 @@
 from numpy.typing import NDArray
 import numpy as np
-from cv2.typing import MatLike
 import cv2
 
 from imu import IMU_STATE_DIMS
 from .triangulation import Triangulation
 from .constants import CAM_STATE_DIMS, NUM_ACTIVE_FEATURES_THRESHOLD
-from .camera import CameraState
+from .camera_state import CameraState
 from .feature_track import FeatureTrack, Point
 import logging
 
@@ -25,9 +24,6 @@ class FeatureTracks:
     def numfeatures(self) -> int:
         return len(self.tracked_features)
 
-    def numlost_features(self) -> int:
-        return sum(1 for feature in self.tracked_features if not feature._active)
-
     def complete_features(self) -> list[FeatureTrack]:
         return [feature for feature in self.tracked_features if not feature._active]
 
@@ -43,7 +39,22 @@ class FeatureTracks:
                     frame_features = np.vstack((frame_features, np.array(trackfeat.points[-1].array.copy(), dtype=np.float32)))
         return np.expand_dims(frame_features, axis=1)
 
-    def track(self, camid: int, imgprev: NDArray[np.uint8], imgcurr: NDArray[np.uint8]):
+    def remove_features(self, features: list[FeatureTrack]):
+        self._logger.info(f"Removing features after being tracked.")
+        for feature in features:
+            if feature in self.tracked_features:
+                self.tracked_features.remove(feature)
+
+    def features_in_camera(self, camid: int) -> list[FeatureTrack]:
+        # Returns a list of features that were observed in the specified camera state (camid).
+        featurescam = []
+        for feature in self.tracked_features:
+            if feature.points[0].camid == camid:
+                featurescam.append(feature)
+
+        return featurescam
+
+    def track(self, camid: int, imgprev: NDArray[np.uint8] | None, imgcurr: NDArray[np.uint8]):
 
         if imgprev is not None and imgprev.ndim == 3:
             imgprev = np.array(cv2.cvtColor(imgprev, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
@@ -66,7 +77,7 @@ class FeatureTracks:
             return
 
         frame_features = self.lastfeatures()
-        self._logger.debug(f"Type of frame_features: {type(frame_features)}, dtype: {frame_features.dtype}, shape: {frame_features.shape}")
+        
         pts, status, err = cv2.calcOpticalFlowPyrLK(imgprev, imgcurr, frame_features, None, **self._tracker_params)
         
         for i in range(pts.shape[0]):
@@ -94,23 +105,20 @@ class FeatureTracks:
         self._logger.info(f"Tracking features for camera {camid}. Active features: {self.numactive_features()}. Total features: {self.numfeatures}.")
 
     
-    def update(self, camstates: list[CameraState]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    def residualize(self, features: list[FeatureTrack], camstates: list[CameraState]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         # Triangulate all complete features and return the residuals and Jacobians for the update step
         r0 = np.array([])
         H0 = np.empty((0, IMU_STATE_DIMS + CAM_STATE_DIMS * len(camstates)))
 
-        for feature in self.complete_features():
+        for feature in features:
             self._logger.info(f"Triangulating and residual computation for feature {feature.featid}.")
-            r0_, H0_ = self.triangulator.triangulate(camstates, feature)
-            if r0_ is None or H0_ is None:
-                self._logger.warning(f"Triangulation failed for feature {feature.featid}.")
-                continue
             
-            r0 = np.concatenate((r0, r0_))
-            H0 = np.vstack((H0, H0_))
+            r0_, H0_ = self.triangulator.triangulate(camstates, feature)
 
-        if r0.size == 0 or H0.shape[0] == 0:
-            self._logger.warning("No valid triangulated features found.")
-            return None, None
+            if (r0_.shape[0] > 0) and (H0_.shape[0] > 0):
+                r0 = np.concatenate((r0, r0_))
+                H0 = np.vstack((H0, H0_))
+
+        self.remove_features(features)
         
         return H0, r0
