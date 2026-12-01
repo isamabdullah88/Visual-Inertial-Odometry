@@ -105,4 +105,4 @@ pos_covs = np.array(pos_covs)
 from .imu_test import imu_test
 imu_positions = imu_test(N_STEPS)
 
-plot_trajectory(times_sec, gt_positions, imu_positions, est_positions, pos_covs)
+plot_trajectory(times_sec-times_sec[0], gt_positions, imu_positions, est_positions, pos_covs)
