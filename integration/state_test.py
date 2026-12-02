@@ -17,6 +17,7 @@ logger = logging.getLogger()
 
 dataset = EuRoCDataset("../Datasets/machine_hall/MH_01_easy")
 dataset.align_imu_cam_gt()
+dataset.offset_readings(3000)
 
 gtdata = dataset.gtreadings()
 
@@ -41,7 +42,7 @@ IMUstate = IMUState(
 
 state = State(IMUstate)
 
-N_STEPS = 2000
+N_STEPS = 1000
 times_sec = []
 est_positions = []
 gt_positions = []
