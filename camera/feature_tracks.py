@@ -56,9 +56,6 @@ class FeatureTracks:
     
 
     def init_features(self, imgcurr: NDArray[np.uint8], camid: int):
-        # features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100, 0.1, 5))
-        # for i in range(features.shape[0]):
-        #     self.tracked_features.append(FeatureTrack(i, Point(camid, features[i, :])))
         mask = np.zeros_like(imgcurr)
         mask[:] = 255
         for trackfeat in self.tracked_features:
@@ -98,17 +95,6 @@ class FeatureTracks:
             self._logger.warning(f"Active features below threshold ({self.numactive_features()} < {NUM_ACTIVE_FEATURES_THRESHOLD}), adding new features.")
 
             self.init_features(imgcurr, camid)
-            # mask = np.zeros_like(imgcurr)
-            # mask[:] = 255
-            # for trackfeat in self.tracked_features:
-            #     if trackfeat.active:
-            #         lastpt = trackfeat.get_last_point()
-            #         x, y = int(lastpt.array[0]), int(lastpt.array[1])
-            #         cv2.circle(mask, (x, y), radius=5, color=0, thickness=-1)
-
-            # features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100-self.numactive_features(), 0.1, 5, mask=mask))
-            # for i in range(features.shape[0]):
-            #     self.tracked_features.append(FeatureTrack(self.numfeatures + i, Point(camid, features[i, :])))
         
         self._logger.info(f"Tracking features for camera {camid}. Active features: {self.numactive_features()}. Total features: {self.numfeatures}.")
 
