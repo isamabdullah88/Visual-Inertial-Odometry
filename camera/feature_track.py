@@ -49,11 +49,13 @@ class FeatureTrack:
         self._logger.warning(f"Camera ID {camid} not found in feature track {self.featid}.")
         return None
 
-    def camera_baseline(self, camstates: list[CameraState]) -> bool:
+    def minpoints(self) -> bool:
         if self.numpoints < MIN_NUM_POINTS_FOR_TRIANGULATION:
             self._logger.warning(f"Feature track {self.featid} has less than {MIN_NUM_POINTS_FOR_TRIANGULATION} points. Skipping triangulation.")
             return False
+        return True
 
+    def camera_baseline(self, camstates: list[CameraState]) -> bool:
         # Calculate the maximum baseline between a pair of camera states in which the feature was observed.
         max_baseline = 0.0
         camid_first = self.camid_first
@@ -78,3 +80,5 @@ class FeatureTrack:
         else:
             self._logger.warning(f"Feature track {self.featid} has insufficient baseline ({max_baseline:.4f} m). Minimum required is {BASELINE_THRESHOLD:.4f} m.")
             return False
+
+        
