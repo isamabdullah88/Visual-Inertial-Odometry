@@ -1,16 +1,12 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from .constants import CAM_STATE_DIMS, MIN_NUM_POINTS_FOR_TRIANGULATION, NUM_OPTIMIZER_ITERATIONS, CONVERGENCE_THRESHOLD
+from .constants import CAM_STATE_DIMS, NUM_OPTIMIZER_ITERATIONS, CONVERGENCE_THRESHOLD
 from imu import Position, IMU_STATE_DIMS
 from .camera_state import CameraState
 from .optimizer import Optimizer
 from .feature_track import FeatureTrack
 import logging
-
-# TODO: Streamline class type declarations
-
-
 
 
 class Triangulation:
@@ -28,10 +24,6 @@ class Triangulation:
     def triangulate(self, camstates: list[CameraState], feature_track: FeatureTrack) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         # Triangulates a feature track using the camera states it is observed in and returns the residuals and Jacobians for the update step.
         # camstates: All camera states available in the MSCKF state.
-        
-        if feature_track.numpoints < MIN_NUM_POINTS_FOR_TRIANGULATION:
-            self._logger.warning(f"Feature track {feature_track.featid} has less than {MIN_NUM_POINTS_FOR_TRIANGULATION} points. Skipping triangulation.")
-            return np.array([]), np.array([])
 
         camstates_zoned = [self.id2state(point.camid, camstates) for point in feature_track.points]
         self._logger.info(f"Triangulating feature track {feature_track.featid} with {feature_track.numpoints} points across {len(camstates_zoned)} observed camera states.")
