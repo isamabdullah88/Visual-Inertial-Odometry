@@ -6,6 +6,7 @@ from imu import Position, IMU_STATE_DIMS
 from .camera_state import CameraState
 from .optimizer import Optimizer
 from .feature_track import FeatureTrack
+from .utilities import id2state
 import logging
 
 
@@ -13,19 +14,11 @@ class Triangulation:
     def __init__(self):
         self._logger = logging.getLogger(name=__class__.__name__)
 
-    def id2state(self, id: int, states: list[CameraState]) -> CameraState:
-        for i, state in enumerate(states):
-            if state.id == id:
-                return state
-            
-        self._logger.error(f"Camera state with id {id} not found.")
-        raise ValueError(f"Camera state with id {id} not found.")
-
     def triangulate(self, camstates: list[CameraState], feature_track: FeatureTrack) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         # Triangulates a feature track using the camera states it is observed in and returns the residuals and Jacobians for the update step.
         # camstates: All camera states available in the MSCKF state.
 
-        camstates_zoned = [self.id2state(point.camid, camstates) for point in feature_track.points]
+        camstates_zoned = [id2state(point.camid, camstates) for point in feature_track.points]
         self._logger.info(f"Triangulating feature track {feature_track.featid} with {feature_track.numpoints} points across {len(camstates_zoned)} observed camera states.")
 
         optimizer = Optimizer(num_iterations=NUM_OPTIMIZER_ITERATIONS, convergence_threshold=CONVERGENCE_THRESHOLD)
