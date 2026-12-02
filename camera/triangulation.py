@@ -1,39 +1,46 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from .constants import CAM_STATE_DIMS, MIN_NUM_POINTS_FOR_TRIANGULATION, NUM_OPTIMIZER_ITERATIONS, CONVERGENCE_THRESHOLD
+from .constants import CAM_STATE_DIMS, NUM_OPTIMIZER_ITERATIONS, CONVERGENCE_THRESHOLD, PARALLAX_THRESHOLD
 from imu import Position, IMU_STATE_DIMS
 from .camera_state import CameraState
 from .optimizer import Optimizer
 from .feature_track import FeatureTrack
+from .utilities import id2state
 import logging
-
-# TODO: Streamline class type declarations
-
-
 
 
 class Triangulation:
     def __init__(self):
         self._logger = logging.getLogger(name=__class__.__name__)
 
-    def id2state(self, id: int, states: list[CameraState]) -> CameraState:
-        for i, state in enumerate(states):
-            if state.id == id:
-                return state
-            
-        self._logger.error(f"Camera state with id {id} not found.")
-        raise ValueError(f"Camera state with id {id} not found.")
+    def parallax_gate(self, feature_track: FeatureTrack, camstates: list[CameraState]) -> bool:
+        # Check if the atleast two features in the feature track have sufficient rotation-compensated parallax for triangulation.
+        point0 = feature_track.get_point(0).undistort().pixel2normalized()
+        cam0 = id2state(feature_track.get_point(0).camid, camstates)
+        G_C0_R = cam0.quaternion.rotationmat()
+        for i in range(1, feature_track.numpoints):
+            pointi = feature_track.get_point(i).undistort().pixel2normalized()
+            cami = id2state(feature_track.get_point(i).camid, camstates)
+
+            Ci_C0_R = cami.quaternion.rotationmat() @ G_C0_R.T
+            zi_rot = Ci_C0_R @ np.array([point0[0], point0[1], 1.0])
+            zi_rot /= zi_rot[2]
+
+            parallax = np.linalg.norm(pointi - zi_rot[0:2])
+            if parallax > PARALLAX_THRESHOLD:
+                self._logger.info(f"Feature track {feature_track.featid} has sufficient parallax ({parallax}) for triangulation.")
+                return True
+
+        self._logger.warning(f"Feature track {feature_track.featid} does not have sufficient parallax for triangulation.")
+        return False
+
 
     def triangulate(self, camstates: list[CameraState], feature_track: FeatureTrack) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         # Triangulates a feature track using the camera states it is observed in and returns the residuals and Jacobians for the update step.
         # camstates: All camera states available in the MSCKF state.
-        
-        if feature_track.numpoints < MIN_NUM_POINTS_FOR_TRIANGULATION:
-            self._logger.warning(f"Feature track {feature_track.featid} has less than {MIN_NUM_POINTS_FOR_TRIANGULATION} points. Skipping triangulation.")
-            return np.array([]), np.array([])
 
-        camstates_zoned = [self.id2state(point.camid, camstates) for point in feature_track.points]
+        camstates_zoned = [id2state(point.camid, camstates) for point in feature_track.points]
         self._logger.info(f"Triangulating feature track {feature_track.featid} with {feature_track.numpoints} points across {len(camstates_zoned)} observed camera states.")
 
         optimizer = Optimizer(num_iterations=NUM_OPTIMIZER_ITERATIONS, convergence_threshold=CONVERGENCE_THRESHOLD)

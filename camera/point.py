@@ -17,6 +17,7 @@ class Point:
     def array(self) -> NDArray[np.float64]:
         return self._array.copy()
 
+    # TODO: Combine undistortion and normalization into single call to avoid repeated undistortion for each camera state in the optimization step.
     def undistort(self) -> "Point":
         K = _CameraSensor().getintrinsics()
         D = _CameraSensor().getD()

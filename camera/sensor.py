@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from numpy.typing import NDArray
 import numpy as np
 from scipy.spatial.transform import Rotation
+from .constants import PIXEL_NOISE_STD
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class _CameraSensor:
     intrinsics: tuple[float, ...] = (457.587, 456.134, 379.999, 255.238) #fu, fv, cu, cv
     distortion_model: str = "radial-tangential"
     distortion_coefficients: tuple[float, ...] = (-0.28368365,  0.07451284, -0.00010473, -3.55590700e-05)
-    noise_density: float = 5.5
+    noise_density: float = PIXEL_NOISE_STD
 
     def __post_init__(self):
         self.extrinsics.flags.writeable = False

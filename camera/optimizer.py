@@ -4,6 +4,7 @@ import logging
 
 from .camera_state import CameraState
 from .feature_track import FeatureTrack, Point
+from .utilities import id2state
 from .constants import PSI_CONVERGENCE_THRESHOLD, DAMPING_FACTOR
 
 class Optimizer:
@@ -79,12 +80,19 @@ class Optimizer:
         # Estimate the 3D position of a feature in the first camera frame using Gauss-Newton optimization.
         # Initial guess by triangulation of largest baseline features (first and last)
         # camstates: list of camera states where feature is observed
+        camid_first, camid_last = feature_track.baseline_camids()
+        pointi = feature_track.camid2point(camid_first)
+        pointf = feature_track.camid2point(camid_last)
 
-        pointi = feature_track.get_point(0)
-        pointf = feature_track.get_last_point()
+        if pointi is None:
+            pointi = feature_track.get_point(0)
+        if pointf is None:
+            pointf = feature_track.get_last_point()
 
-        Cm_C0_R = camstates[-1].quaternion.rotationmat() @ camstates[0].quaternion.rotationmat().T
-        Cm_pos_C0 = camstates[-1].quaternion.rotationmat() @ (camstates[0].position.array - camstates[-1].position.array)
+        camfirst = id2state(pointi.camid, camstates)
+        camlast = id2state(pointf.camid, camstates)
+        Cm_C0_R = camlast.quaternion.rotationmat() @ camfirst.quaternion.rotationmat().T
+        Cm_pos_C0 = camlast.quaternion.rotationmat() @ (camfirst.position.array - camstates[-1].position.array)
 
         rho = self.least_squares2(pointi, pointf, Cm_C0_R, Cm_pos_C0)
 

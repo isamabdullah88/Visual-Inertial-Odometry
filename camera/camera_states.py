@@ -35,6 +35,9 @@ class CameraStates:
         camstate = CameraState(self._camid, quaternion, position)
         self.states.append(camstate)
 
+        if img.ndim != 2:
+            self._logger.error(f"Input image must be a grayscale image. Received image with shape: {img.shape}")
+            raise ValueError("Input image must be a grayscale image.")
         self.feature_tracks.track(camstate.id, self.previmg, img)
 
         self.previmg = img

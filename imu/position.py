@@ -31,6 +31,11 @@ class Position:
             return NotImplemented
         return Position(self.array - other.array)
 
+    def __eq__(self, other: "Position") -> bool:
+        if not isinstance(other, Position):
+            return NotImplemented
+        return np.allclose(self.array, other.array)
+
     def skew(self) -> NDArray[np.float64]:
         return np.array([[0, -self.pz, self.py], [self.pz, 0, -self.px], [-self.py, self.px, 0]])
 

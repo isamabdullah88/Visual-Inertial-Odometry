@@ -65,6 +65,18 @@ class EuRoCDataset:
             f"gt_idx={self.gt_idx}..{self.gt_end_idx}"
         )
 
+    def offset_readings(self, idx: int):
+        # Offsets the readings to start from the specified index for each sensor.
+        import math
+        if idx < 200:
+            self._logger.warning(f"Offset index should be greater than IMU rate (200) to ensure sufficient IMU readings for initialization. Received idx={idx}.")
+
+        self.imut_idx += idx
+        self.camt_idx += math.floor(idx * (self.cam_rate/self.imu_rate))
+        self.gt_idx += idx
+
+        self._logger.info(f"Offset readings to start from index {idx} for all sensors.")
+
     def gtreadings(self):
         quat_ham = self.gtdata.iloc[self.gt_idx, 4:8].to_numpy(dtype=np.float64)
         quat_jpl = np.array([quat_ham[1], quat_ham[2], quat_ham[3], quat_ham[0]], dtype=np.float64)
@@ -120,6 +132,7 @@ class EuRoCDataset:
             self.camt_idx += 1
             return data
 
+        self._logger.info(f"No camera image available for IMU timestamp {imut0}. Returning only IMU readings.")
         data = [{
             "timestamp": imut0,
             "imu_omega": self.imu_omega[self.imut_idx],
