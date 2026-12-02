@@ -32,6 +32,11 @@ class Quaternion:
         quat.normalize()
         return quat
 
+    def __eq__(self, other: "Quaternion") -> bool:
+        if not isinstance(other, Quaternion):
+            return NotImplemented
+        return np.allclose(self.array, other.array)
+
     @property
     def x(self) -> float:
         return self.array[0]
