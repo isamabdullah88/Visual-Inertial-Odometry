@@ -11,17 +11,34 @@ class State:
     def __init__(self, imu_state: IMUState):
         self.imu_state = imu_state
         self.camera_states = CameraStates()
-        self.P = imu_state.covariance.matrix
+        self.P = self.imu_state.getIMUcovariance()
 
         self._logger = logging.getLogger(name=__class__.__name__)
 
     @property
-    def P_IMU(self) -> NDArray[np.float64]:
-        return self.imu_state.covariance.matrix
+    def PIMU(self) -> NDArray[np.float64]:
+        return self.imu_state.getIMUcovariance()
+
+    @property
+    def PCamera(self) -> NDArray[np.float64]:
+        return self.camera_states.P
+
+    # def propagate_IMUxCamera(self, dt: float, angvel: AngularVelocity, acc: LinearAcceleration):
+
 
     def propagate(self, dt: float, angvel:AngularVelocity, acc:LinearAcceleration):
         self.imu_state.propagateIMU(dt, angvel, acc)
         self.imu_state.propagateIMUCovariance(dt, angvel, acc)
+        self.P[0:self.imu_state.STATE_DIM, 0:self.imu_state.STATE_DIM] = self.imu_state.getIMUcovariance()
+
+        # Propogate the cross-covariance between IMU and camera states
+        Phi = self.imu_state.getIMUPhi(dt, angvel, acc)
+        P_IMUxCamera = self.P[0:self.imu_state.STATE_DIM, self.imu_state.STATE_DIM:].copy()
+        P_IMUxCamera = Phi @ P_IMUxCamera
+        self.P[0:self.imu_state.STATE_DIM, self.imu_state.STATE_DIM:] = P_IMUxCamera
+        self.P[self.imu_state.STATE_DIM:, 0:self.imu_state.STATE_DIM] = P_IMUxCamera.T
+
+        self.P = (self.P + self.P.T) / 2  # enforce symmetry
 
     def augment(self, img: NDArray[np.uint8]):
         # Create a new camera state based on the current IMU state
@@ -47,7 +64,12 @@ class State:
         A = np.zeros((M + self.camera_states.STATE_DIM, M))
         A[0:M, 0:M] = I
         A[M:M + self.camera_states.STATE_DIM, :] = J
+        # self.P[0:15, 0:15] = self.imu_state.getIMUcovariance()
         self.P = A @ self.P @ A.T
+
+        self.P = (self.P + self.P.T) / 2  # enforce symmetry
+
+        # self.camera_states.add_covariance(self.P[self.imu_state.STATE_DIM:, self.imu_state.STATE_DIM:])
 
         self._logger.info(f"A shape: {A.shape}, P shape: {self.P.shape}")
         self._logger.info(f"Augmented state with new camera state. Total camera states: {self.camera_states.numstates}.")
