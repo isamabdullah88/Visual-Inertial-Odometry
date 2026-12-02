@@ -47,12 +47,26 @@ class IMUState:
 
     def correctIMU(self, deltax: NDArray[np.float64]):
         self.quaternion.correct(deltax[0:3])
-        self.velocity.correct(deltax[3:6])
-        self.position.correct(deltax[6:9])
-        self.omegabias.correct(deltax[9:12])
-        self.accbias.correct(deltax[12:15])
+        self.omegabias.correct(deltax[3:6])
+        self.velocity.correct(deltax[6:9])
+        self.accbias.correct(deltax[9:12])
+        self.position.correct(deltax[12:15])
 
         self._logger.debug(f"Correcting IMU state.")
 
     def updateIMUcovariance(self, P: NDArray[np.float64]):
         self.covariance.matrix = P[0:self.STATE_DIM, 0:self.STATE_DIM]
+
+    def getIMUcovariance(self) -> NDArray[np.float64]:
+        return self.covariance.matrix
+
+    def getIMUPhi(self, dt: float, angvel: AngularVelocity, acc: LinearAcceleration) -> NDArray[np.float64]:
+        omega = Omega(angvel.array)
+        omega.addbias(self.omegabias)
+        acceleration = Acceleration(acc.array)
+        acceleration.addbias(self.accbias)
+
+        F = self.covariance.FMatrix(omega, acceleration, self.quaternion)
+        Phi = self.covariance.PhiMatrix(F, dt)
+
+        return Phi
