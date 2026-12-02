@@ -106,6 +106,9 @@ class FeatureTracks:
 
         for feature in features:
             self._logger.info(f"Triangulating and residual computation for feature {feature.featid}.")
+
+            if not feature.camera_baseline(camstates):
+                continue
             
             r0_, H0_ = self.triangulator.triangulate(camstates, feature)
 
