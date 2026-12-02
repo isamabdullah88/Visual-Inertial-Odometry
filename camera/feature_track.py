@@ -39,8 +39,15 @@ class FeatureTrack:
         self.points.append(point)
         self.camid_last = point.camid
 
-    def get_baselinecams(self) -> tuple[int, int]:
+    def baseline_camids(self) -> tuple[int, int]:
         return self.camid_first, self.camid_last
+
+    def camid2point(self, camid: int) -> Point | None:
+        for point in self.points:
+            if point.camid == camid:
+                return point
+        self._logger.warning(f"Camera ID {camid} not found in feature track {self.featid}.")
+        return None
 
     def camera_baseline(self, camstates: list[CameraState]) -> bool:
         if self.numpoints < MIN_NUM_POINTS_FOR_TRIANGULATION:
