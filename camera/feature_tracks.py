@@ -53,27 +53,34 @@ class FeatureTracks:
                 featurescam.append(feature)
 
         return featurescam
+    
+
+    def init_features(self, imgcurr: NDArray[np.uint8], camid: int):
+        # features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100, 0.1, 5))
+        # for i in range(features.shape[0]):
+        #     self.tracked_features.append(FeatureTrack(i, Point(camid, features[i, :])))
+        mask = np.zeros_like(imgcurr)
+        mask[:] = 255
+        for trackfeat in self.tracked_features:
+            if trackfeat.active:
+                lastpt = trackfeat.get_last_point()
+                x, y = int(lastpt.array[0]), int(lastpt.array[1])
+                cv2.circle(mask, (x, y), radius=5, color=0, thickness=-1)
+
+        features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100-self.numactive_features(), 0.1, 5, mask=mask))
+        for i in range(features.shape[0]):
+            self.tracked_features.append(FeatureTrack(self.numfeatures + i, Point(camid, features[i, :])))
+
 
     def track(self, camid: int, imgprev: NDArray[np.uint8] | None, imgcurr: NDArray[np.uint8]):
-
-        if imgprev is not None and imgprev.ndim == 3:
-            imgprev = np.array(cv2.cvtColor(imgprev, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
-            self._logger.debug(f"Converted previous image to grayscale with shape: {imgprev.shape}")
-        if imgcurr.ndim == 3:
-            imgcurr = np.array(cv2.cvtColor(imgcurr, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
-            self._logger.debug(f"Converted current image to grayscale with shape: {imgcurr.shape}")
 
         if imgprev is not None:
             imgprev = np.array(self._clahe.apply(imgprev), dtype=np.uint8)
         imgcurr = np.array(self._clahe.apply(imgcurr), dtype=np.uint8)
 
         if imgprev is None or self.numactive_features() == 0:
-            features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100, 0.1, 5))
-
-            for i in range(features.shape[0]):
-                self.tracked_features.append(FeatureTrack(i, Point(camid, features[i, :])))
-
-            self._logger.info(f'Features initialized: {features.shape}')
+            self._logger.info(f"Initializing features for camera {camid}.")
+            self.init_features(imgcurr, camid)
             return
 
         frame_features = self.lastfeatures()
@@ -89,18 +96,19 @@ class FeatureTracks:
 
         if self.numactive_features() < NUM_ACTIVE_FEATURES_THRESHOLD:
             self._logger.warning(f"Active features below threshold ({self.numactive_features()} < {NUM_ACTIVE_FEATURES_THRESHOLD}), adding new features.")
-            
-            mask = np.zeros_like(imgcurr)
-            mask[:] = 255
-            for trackfeat in self.tracked_features:
-                if trackfeat.active:
-                    lastpt = trackfeat.get_last_point()
-                    x, y = int(lastpt.array[0]), int(lastpt.array[1])
-                    cv2.circle(mask, (x, y), radius=5, color=0, thickness=-1)
 
-            features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100-self.numactive_features(), 0.1, 5, mask=mask))
-            for i in range(features.shape[0]):
-                self.tracked_features.append(FeatureTrack(self.numfeatures + i, Point(camid, features[i, :])))
+            self.init_features(imgcurr, camid)
+            # mask = np.zeros_like(imgcurr)
+            # mask[:] = 255
+            # for trackfeat in self.tracked_features:
+            #     if trackfeat.active:
+            #         lastpt = trackfeat.get_last_point()
+            #         x, y = int(lastpt.array[0]), int(lastpt.array[1])
+            #         cv2.circle(mask, (x, y), radius=5, color=0, thickness=-1)
+
+            # features = np.squeeze(cv2.goodFeaturesToTrack(imgcurr, 100-self.numactive_features(), 0.1, 5, mask=mask))
+            # for i in range(features.shape[0]):
+            #     self.tracked_features.append(FeatureTrack(self.numfeatures + i, Point(camid, features[i, :])))
         
         self._logger.info(f"Tracking features for camera {camid}. Active features: {self.numactive_features()}. Total features: {self.numfeatures}.")
 
