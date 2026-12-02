@@ -45,7 +45,10 @@ class CovarianceMatrix:
         F = self.FMatrix(omega, acc, quat)
         G = self.GMatrix(quat)
         Phi = self.PhiMatrix(F, dt)
+        
         self.matrix = Phi @ self.matrix @ Phi.T + G @ self.Q @ G.T * dt
+
+        self.matrix = (self.matrix + self.matrix.T) / 2  # enforce symmetry
 
     def positioncov(self):
         return self.matrix[12:15, 12:15]
