@@ -32,9 +32,10 @@ class IMUState:
         acceleration = Acceleration(acc.array)
         acceleration.addbias(self.accbias)
 
-        self.quaternion.propagate(dt, omega)
+        # Propagate quaternion last so that velocity and position are propagated using CURRENT orientation, not the propagated
         self.velocity.propagate(dt, self.quaternion, acceleration)
-        self.position.propagate(dt, self.velocity, acceleration)
+        self.position.propagate(dt, self.quaternion, self.velocity, acceleration)
+        self.quaternion.propagate(dt, omega)
 
     def propagateIMUCovariance(self, dt: float, angvel: AngularVelocity, acc: LinearAcceleration):
         omega = Omega(angvel.array)
