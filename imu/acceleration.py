@@ -34,4 +34,4 @@ class Acceleration:
         return np.array([[0, -self.az, self.ay], [self.az, 0, -self.ax], [-self.ay, self.ax, 0]])
 
     def acc_G(self, quaternion: Quaternion) -> NDArray[np.float64]:
-        return quaternion.rotationmat().T @ self.array + self.g
+        return quaternion.rotationmat().T @ self.array.copy() + self.g.copy()
