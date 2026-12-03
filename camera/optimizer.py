@@ -14,16 +14,23 @@ class Optimizer:
 
         self._logger = logging.getLogger(name=__class__.__name__)
 
-    def least_squares2(self, pointi: Point, pointf: Point, Cm_C0_R: NDArray[np.float64], Ci_pos_C0: NDArray[np.float64]) -> float:
+    def least_squares2(self, pointi: Point, pointf: Point, Cm_C0_R: NDArray[np.float64], C0_pos_Cm: NDArray[np.float64]) -> float:
         u0, v0 = pointi.undistort().pixel2normalized()
         um, vm = pointf.undistort().pixel2normalized()
 
-        A = np.zeros((2,))
-        A[0] = um * Ci_pos_C0[2] - Ci_pos_C0[0]
-        A[1] = vm * Ci_pos_C0[2] - Ci_pos_C0[1]
+        w = Cm_C0_R @ np.array([u0, v0, 1.0])
+        w1, w2, w3 = w[0], w[1], w[2]
 
-        a = Cm_C0_R @ np.array([u0, v0, 1.0])
-        b = np.array([a[0] - um * a[2], a[1] - vm * a[2]])
+        A = np.zeros(3)
+        A[0] = vm * w3 - w2
+        A[1] = w1 - um * w3
+        A[2] = um * w2 - vm * w1
+
+        tx, ty, tz = C0_pos_Cm[0], C0_pos_Cm[1], C0_pos_Cm[2]
+        b = np.zeros(3)
+        b[0] = ty - vm * tz
+        b[1] = um * tz - tx
+        b[2] = tx * vm - ty * um
 
         rho0 = np.dot(A, b) / np.dot(A, A)
         
@@ -50,10 +57,10 @@ class Optimizer:
             hi = Ci_C0_R @ np.array([alpha, beta, 1.0]) + rho * Ci_pos_C0
             zi = feature_track.get_point(i).undistort().pixel2normalized()
 
-            ei = zi - hi[0:2] / hi[2]
+            ei = zi - (hi[0:2] / hi[2])
 
             # Projection Jacobian
-            Jleft = 1/hi[2]*np.array([[1, 0, -hi[0]/hi[2]], [0, 1, -hi[1]/hi[2]]])
+            Jleft = 1/hi[2]*np.array([[1, 0, -hi[0]], [0, 1, -hi[1]]])
 
             # Transformation Jacobian
             r1 = Ci_C0_R[:, 0].reshape(3, 1)
@@ -80,21 +87,21 @@ class Optimizer:
         # Estimate the 3D position of a feature in the first camera frame using Gauss-Newton optimization.
         # Initial guess by triangulation of largest baseline features (first and last)
         # camstates: list of camera states where feature is observed
-        camid_first, camid_last = feature_track.baseline_camids()
-        pointi = feature_track.camid2point(camid_first)
-        pointf = feature_track.camid2point(camid_last)
+        # camid_first, camid_last = feature_track.baseline_camids()
+        # pointi = feature_track.camid2point(camid_first)
+        # pointf = feature_track.camid2point(camid_last)
 
-        if pointi is None:
-            pointi = feature_track.get_point(0)
-        if pointf is None:
-            pointf = feature_track.get_last_point()
+        # if pointi is None:
+        pointi = feature_track.get_point(0)
+        # if pointf is None:
+        pointf = feature_track.get_last_point()
 
         camfirst = id2state(pointi.camid, camstates)
         camlast = id2state(pointf.camid, camstates)
         Cm_C0_R = camlast.quaternion.rotationmat() @ camfirst.quaternion.rotationmat().T
-        Cm_pos_C0 = camlast.quaternion.rotationmat() @ (camfirst.position.array - camstates[-1].position.array)
+        C0_pos_Cm = camfirst.quaternion.rotationmat() @ (camfirst.position.array - camlast.position.array)
 
-        rho = self.least_squares2(pointi, pointf, Cm_C0_R, Cm_pos_C0)
+        rho = self.least_squares2(pointi, pointf, Cm_C0_R, C0_pos_Cm)
 
         z = feature_track.get_point(0).undistort().pixel2normalized()
         alpha, beta = z[0], z[1]
