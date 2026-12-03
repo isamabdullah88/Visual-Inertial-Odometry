@@ -78,16 +78,17 @@ class State:
     def update_covariance(self, r0: NDArray[np.float64], H0: NDArray[np.float64]):
         
         sigman = self.camera_states.sigma_noise
+        R0 = sigman * np.eye(H0.shape[0])
 
-        S = H0 @ self.P @ H0.T + sigman * np.eye(H0.shape[0])
+        S = H0 @ self.P @ H0.T + R0
 
         K = self.P @ H0.T @ np.linalg.inv(S)
 
         deltax = K @ r0
         self._logger.info(f"Correction delta in state: ({deltax[0]:.06f}, {deltax[1]:.06f}, {deltax[2]:.06f})")
 
-        leftP = (np.eye(self.P.shape[0]) - K @ H0)
-        self.P = leftP @ self.P @ leftP.T + sigman * K @ K.T
+        M = (np.eye(self.P.shape[0]) - K @ H0)
+        self.P = M @ self.P @ M.T + K @ R0 @ K.T
 
         # Enforce symmetry
         self.P = (self.P + self.P.T) / 2
