@@ -9,21 +9,21 @@ from imu import Quaternion, Velocity, Position, Bias, CovarianceMatrix
 from state import State
 
 from datasets import EuRoCDataset
-from .state_visualize import plot_trajectory
+# from .state_visualize import plot_trajectory
 
 setup_logging(level=logging.DEBUG)
+
 logger = logging.getLogger()
 
 
 dataset = EuRoCDataset("../Datasets/machine_hall/MH_01_easy")
 dataset.align_imu_cam_gt()
-dataset.offset_readings(3000)
+# dataset.offset_readings(3000)
 
 gtdata = dataset.gtreadings()
 
 timestamp_init = gtdata["timestamp"]
 quaternion = Quaternion(gtdata["quaternion"])
-quaternion.normalize()
 velocity = Velocity(gtdata["velocity"])
 position = Position(gtdata["position"])
 omegabias = Bias(gtdata["bias_omega"])
@@ -42,7 +42,7 @@ IMUstate = IMUState(
 
 state = State(IMUstate)
 
-N_STEPS = 1000
+N_STEPS = 1200
 times_sec = []
 est_positions = []
 gt_positions = []
@@ -68,7 +68,7 @@ for i in range(N_STEPS):
         img = readings[0]["cam_img"]
         # cv2.imshow("Camera Image", img)
         # cv2.waitKey(0)
-        logger.info(f"Camera image available at timestamp: {timestamp} with shape: {img.shape}")
+        # logger.info(f"Camera image available at timestamp: {timestamp} with shape: {img.shape}")
         state.augment(img)
 
         if len(readings) == 2:
@@ -93,7 +93,7 @@ for i in range(N_STEPS):
     gtdata = dataset.gtreadings()
     gt_positions.append(gtdata["position"].copy())
     # Mourikis ordering: [q(0:3), bg(3:6), v(6:9), ba(9:12), p(12:15)]
-    poscov = state.P_IMU[12:15, 12:15].copy()
+    poscov = state.P[12:15, 12:15].copy()
     
     pos_covs.append(poscov)
     timestamp_init = timestamp
@@ -103,7 +103,9 @@ est_positions = np.array(est_positions)
 gt_positions = np.array(gt_positions)
 pos_covs = np.array(pos_covs)
 
-from .imu_test import imu_test
-imu_positions = imu_test(N_STEPS)
-
-plot_trajectory(times_sec-times_sec[0], gt_positions, imu_positions, est_positions, pos_covs)
+# from .imu_test import imu_test
+# imu_positions = imu_test(N_STEPS)
+# from .state_visualize import plot_trajectory
+# plot_trajectory(times_sec-times_sec[0], gt_positions, imu_positions, est_positions, pos_covs)
+from .imu_visualize import plot_trajectory
+plot_trajectory(times_sec, gt_positions, est_positions, pos_covs)
