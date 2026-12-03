@@ -30,7 +30,7 @@ class CameraStates:
         # First: the camera position in world frame
         # Second: quaternion composition (world to camera)
         position = Position(position.array + quaternion.rotationmat().T @ self.camera_sensor.getposition())
-        quaternion = Quaternion((quaternion * self.quaternion_IMU2C).array)
+        quaternion = Quaternion((self.quaternion_IMU2C * quaternion).array)
 
         camstate = CameraState(self._camid, quaternion, position)
         self.states.append(camstate)
