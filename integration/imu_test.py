@@ -26,6 +26,8 @@ def imu_test(N_STEPS: int):
     start_time = max(t_imu[0], t_gt[0])
     imu_start_idx = int(np.searchsorted(t_imu, start_time))
     gt_init_idx = int(np.argmin(np.abs(t_gt - t_imu[imu_start_idx])))
+    # logger.info(f"IMU start index  {imu_start_idx}, timestamp: {t_imu[imu_start_idx]}")
+    # logger.info(f"Ground Truth start index  {gt_init_idx}, timestamp: {t_gt[gt_init_idx]}")
 
     # 2. Extract initial state from aligned Ground Truth row
     initposition = gtdata.iloc[gt_init_idx, 1:4].to_numpy(dtype=np.float64)
@@ -39,7 +41,6 @@ def imu_test(N_STEPS: int):
     initbiasacc = gtdata.iloc[gt_init_idx, 14:17].to_numpy(dtype=np.float64)
 
     quaternion = Quaternion(initquaternion)
-    quaternion.normalize()
     velocity = Velocity(initvelocity)
     position = Position(initposition)
     omegabias = Bias(initbiasomega)
@@ -64,11 +65,11 @@ def imu_test(N_STEPS: int):
     # exit()
 
     # Helper to read underlying 15x15 numpy array from CovarianceMatrix regardless of field name
-    def get_cov_matrix(cov_obj: CovarianceMatrix) -> np.ndarray:
-        for attr in ("array", "matrix", "P", "cov", "data"):
-            if hasattr(cov_obj, attr):
-                return getattr(cov_obj, attr)
-        raise AttributeError("Could not find underlying NumPy array attribute on CovarianceMatrix.")
+    # def get_cov_matrix(cov_obj: CovarianceMatrix) -> np.ndarray:
+    #     for attr in ("array", "matrix", "P", "cov", "data"):
+    #         if hasattr(cov_obj, attr):
+    #             return getattr(cov_obj, attr)
+    #     raise AttributeError("Could not find underlying NumPy array attribute on CovarianceMatrix.")
 
 
     # 3. Propagate IMU state & covariance and log trajectory
@@ -83,8 +84,8 @@ def imu_test(N_STEPS: int):
         omega = AngularVelocity(imudata.iloc[i, 1:4].to_numpy(dtype=np.float64))
         acc = LinearAcceleration(imudata.iloc[i, 4:7].to_numpy(dtype=np.float64))
 
-        imuState.propagateIMUCovariance(dt, omega, acc)
         imuState.propagateIMU(dt, omega, acc)
+        imuState.propagateIMUCovariance(dt, omega, acc)
 
         # Ground truth corresponding to t_imu[i + 1]
         gt_idx = int(np.argmin(np.abs(t_gt - t_imu[i + 1])))

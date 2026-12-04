@@ -1,5 +1,6 @@
 import numpy as np
 from numpy.typing import NDArray
+from imu.quaternion import Quaternion
 from imu.velocity import Velocity
 from imu.acceleration import Acceleration
 import logging
@@ -39,8 +40,8 @@ class Position:
     def skew(self) -> NDArray[np.float64]:
         return np.array([[0, -self.pz, self.py], [self.pz, 0, -self.px], [-self.py, self.px, 0]])
 
-    def propagate(self, dt: float, velocity: Velocity, acceleration: Acceleration):
-        self.array = self.array + velocity.array*dt + 1/2*acceleration.array * (dt**2)
+    def propagate(self, dt: float, quaternion: Quaternion, velocity: Velocity, acceleration: Acceleration):
+        self.array = self.array + velocity.array*dt + 1/2*acceleration.acc_G(quaternion) * (dt**2)
 
     def correct(self, deltax: NDArray[np.float64]):
         if deltax.shape != (3,):

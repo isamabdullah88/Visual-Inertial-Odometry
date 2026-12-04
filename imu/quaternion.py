@@ -14,6 +14,7 @@ class Quaternion:
             self._logger.error(f"Invalid quaternion shape: {quat.shape}. Expected shape (4,).")
             raise ValueError("Quaternion must be a 4-element array")
         self.array = quat
+        self.normalize()
 
     def __mul__(self, quat: "Quaternion") -> "Quaternion":
         # Overloads quaternion multiplication.
@@ -29,7 +30,7 @@ class Quaternion:
             p4 * q3 + p3 * q4 - p1 * q2 + p2 * q1,
             p4 * q4 - p1 * q1 - p2 * q2 - p3 * q3,
         ], dtype=np.float64))
-        quat.normalize()
+        # quat.normalize()
         return quat
 
     def __eq__(self, other: "Quaternion") -> bool:

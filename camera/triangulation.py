@@ -6,7 +6,7 @@ from imu import Position, IMU_STATE_DIMS
 from .camera_state import CameraState
 from .optimizer import Optimizer
 from .feature_track import FeatureTrack
-from .utilities import id2state
+from .utilities import id2state, id2state_idx
 import logging
 
 
@@ -47,6 +47,10 @@ class Triangulation:
 
         # Use the Gauss-Newton method to estimate the 3D position of the feature in the global frame and anchor camera frame {C_0}.
         C0_posf = optimizer.gauss_newton(feature_track, camstates_zoned)
+        if C0_posf is None:
+            self._logger.warning(f"Gauss-Newton optimization failed for feature track {feature_track.featid}. Discarding feature.")
+            return np.array([]), np.array([])
+        
         G_posf = camstates_zoned[0].quaternion.rotationmat().T @ C0_posf + camstates_zoned[0].position.array
 
         self._logger.info(f"Triangulated feature {feature_track.featid} at global position: {G_posf}")
@@ -61,10 +65,11 @@ class Triangulation:
             Ci_G_R = camstates_zoned[i].quaternion.rotationmat()
             G_pos_Ci = camstates_zoned[i].position.array
 
-            Ci_posf = Ci_G_R @ (G_posf - G_pos_Ci)
+            Ci_posf = Ci_G_R @ (G_pos_Ci - G_posf)
             xhat, yhat, zhat = Ci_posf
 
-            zi = feature_track.get_point(i).undistort().pixel2normalized()
+            pointi = feature_track.get_point(i)
+            zi = pointi.undistort().pixel2normalized()
             zihat = np.array([xhat/zhat, yhat/zhat])
 
             ri = zi - zihat
@@ -77,7 +82,8 @@ class Triangulation:
             r_j.append(ri)
             Hf_j.append(H_f_i)
 
-            Hx_j[i:i+2, i*CAM_STATE_DIMS:(i+1)*CAM_STATE_DIMS] = H_c_i
+            colidx = id2state_idx(pointi.camid, camstates)
+            Hx_j[i:i+2, colidx*CAM_STATE_DIMS:(colidx+1)*CAM_STATE_DIMS] = H_c_i
 
         r_j = np.array(r_j).reshape(-1, 1)
         Hf_j = np.array(Hf_j).reshape(-1, 3)

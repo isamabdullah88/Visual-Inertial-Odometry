@@ -1,5 +1,6 @@
 import numpy as np
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 # --- Helper: 3D Covariance Ellipsoid Surface ---
 def create_ellipsoid_surface(center: np.ndarray, cov_3x3: np.ndarray, n_sigma: float = 3.0, n_pts: int = 20):
@@ -42,18 +43,18 @@ def plot_trajectory(
         line=dict(color="royalblue", width=6),
     ))
 
-    ellipsoid_indices = np.linspace(0, len(est_positions) - 1, 8, dtype=int)
-    for idx in ellipsoid_indices:
-        ex, ey, ez = create_ellipsoid_surface(est_positions[idx], pos_covs[idx], n_sigma=3.0)
-        is_first = bool(idx == ellipsoid_indices[0])
-        fig_3d.add_trace(go.Surface(
-            x=ex, y=ey, z=ez,
-            opacity=0.22,
-            colorscale=[[0, "crimson"], [1, "crimson"]],
-            showscale=False,
-            name="3σ Uncertainty Ellipsoid" if is_first else None,
-            showlegend=is_first,
-        ))
+    # ellipsoid_indices = np.linspace(0, len(est_positions) - 1, 8, dtype=int)
+    # for idx in ellipsoid_indices:
+    #     ex, ey, ez = create_ellipsoid_surface(est_positions[idx], pos_covs[idx], n_sigma=3.0)
+    #     is_first = bool(idx == ellipsoid_indices[0])
+    #     fig_3d.add_trace(go.Surface(
+    #         x=ex, y=ey, z=ez,
+    #         opacity=0.22,
+    #         colorscale=[[0, "crimson"], [1, "crimson"]],
+    #         showscale=False,
+    #         name="3σ Uncertainty Ellipsoid" if is_first else None,
+    #         showlegend=is_first,
+    #     ))
 
     fig_3d.update_layout(
         title=dict(text="3D IMU Propagation vs. Ground Truth (with 3σ Covariance Ellipsoids)", x=0.02, y=0.96),

@@ -46,23 +46,23 @@ class EuRoCDataset:
 
         # 2. Anchor t0 on the first camera frame within the valid window
         self.camt_idx = int(np.searchsorted(camt, start_time, side="left"))
-        self.cam_end_idx = int(np.searchsorted(camt, end_time, side="right")) - 1
+        # self.cam_end_idx = int(np.searchsorted(camt, end_time, side="right")) - 1
         t0 = camt[self.camt_idx]
 
         # 3. Align IMU to the sample at or immediately BEFORE t0 (for interpolation to t0)
         self.imut_idx = int(np.searchsorted(imut, t0, side="right")) - 1
         self.imut_idx = max(0, self.imut_idx)
-        self.imu_end_idx = int(np.searchsorted(imut, end_time, side="right")) - 1
+        # self.imu_end_idx = int(np.searchsorted(imut, end_time, side="right")) - 1
 
         # 4. Align Ground Truth to t0 (closest sample; also provides lower bracket for SLERP)
         self.gt_idx = int(np.argmin(np.abs(gtt - t0)))
-        self.gt_end_idx = int(np.searchsorted(gtt, end_time, side="right")) - 1
+        # self.gt_end_idx = int(np.searchsorted(gtt, end_time, side="right")) - 1
 
         self._logger.info(
             f"Aligned start at t0={t0} ns | "
-            f"camt_idx={self.camt_idx}..{self.cam_end_idx}, "
-            f"imut_idx={self.imut_idx}..{self.imu_end_idx}, "
-            f"gt_idx={self.gt_idx}..{self.gt_end_idx}"
+            f"camt_idx={self.camt_idx}, "
+            f"imut_idx={self.imut_idx}, "
+            f"gt_idx={self.gt_idx}"
         )
 
     def offset_readings(self, idx: int):
