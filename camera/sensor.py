@@ -7,6 +7,7 @@ from .constants import PIXEL_NOISE_STD
 
 @dataclass(frozen=True)
 class _CameraSensor:
+    # Extrinsics rotate from camera frame to IMU frame, and translates from camera frame to IMU frame.
     extrinsics: NDArray[np.float64] = field(default_factory=lambda:np.array([
         [0.0148655429818, -0.999880929698, 0.00414029679422, -0.0216401454975],
         [0.999557249008, 0.0149672133247, 0.025715529948, -0.064676986768],
@@ -29,7 +30,7 @@ class _CameraSensor:
         return self.extrinsics[:3, 3]
 
     def getquaternion(self) -> NDArray[np.float64]:
-        return Rotation.from_matrix(self.extrinsics[:3, :3]).as_quat()
+        return Rotation.from_matrix(self.extrinsics[:3, :3].T).as_quat()
 
     def getintrinsics(self) -> NDArray[np.float64]:
         intrinsics = np.eye(3)
