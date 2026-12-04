@@ -9,7 +9,6 @@ from imu import Quaternion, Velocity, Position, Bias, CovarianceMatrix
 from state import State
 
 from datasets import EuRoCDataset
-# from .state_visualize import plot_trajectory
 
 setup_logging(level=logging.DEBUG)
 
@@ -42,7 +41,7 @@ IMUstate = IMUState(
 
 state = State(IMUstate)
 
-N_STEPS = 1200
+N_STEPS = 800
 times_sec = []
 est_positions = []
 gt_positions = []
@@ -93,7 +92,11 @@ for i in range(N_STEPS):
     gtdata = dataset.gtreadings()
     gt_positions.append(gtdata["position"].copy())
     # Mourikis ordering: [q(0:3), bg(3:6), v(6:9), ba(9:12), p(12:15)]
+    # poscov = state.P[18:21, 18:21].copy()
     poscov = state.P[12:15, 12:15].copy()
+    logger.info(f"Position Covariance -> {poscov.shape}")
+    logger.info(f"Cov shape: {state.P.shape}")
+    # exit()
     
     pos_covs.append(poscov)
     timestamp_init = timestamp
@@ -103,9 +106,9 @@ est_positions = np.array(est_positions)
 gt_positions = np.array(gt_positions)
 pos_covs = np.array(pos_covs)
 
-# from .imu_test import imu_test
-# imu_positions = imu_test(N_STEPS)
-# from .state_visualize import plot_trajectory
-# plot_trajectory(times_sec-times_sec[0], gt_positions, imu_positions, est_positions, pos_covs)
-from .imu_visualize import plot_trajectory
-plot_trajectory(times_sec, gt_positions, est_positions, pos_covs)
+from .imu_test import imu_test
+imu_positions = imu_test(N_STEPS)
+from .state_visualize import plot_trajectory
+plot_trajectory(times_sec-times_sec[0], gt_positions, imu_positions, est_positions, pos_covs)
+# from .imu_visualize import plot_trajectory
+# plot_trajectory(times_sec, gt_positions, est_positions, pos_covs)
