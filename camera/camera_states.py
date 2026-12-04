@@ -61,8 +61,8 @@ class CameraStates:
         # The number of states is decremented by 1 because the new camera state has not been added yet.
         J = np.zeros((self.STATE_DIM, self._IMU_STATE_DIM + self.STATE_DIM * (self.numstates - 1)))
         J[0:3, 0:3] = self.quaternion_IMU2C.rotationmat()
-        J[3:6, 0:3] = quaternion.rotationmat().T @ self.position_CinIMU.skew()
-        J[3:6, 9:12] = np.eye(3)
+        J[3:6, 0:3] = Position(quaternion.rotationmat().T @ self.position_CinIMU.array).skew()
+        J[3:6, 6:9] = np.eye(3)
 
         return J
 
