@@ -9,7 +9,17 @@ class Omega:
     def __init__(self, omega: NDArray[np.float64]):
         if omega.shape != (3,):
             raise ValueError("Omega must be a 3-element array")
-        self.array = omega
+        self._array = omega
+
+    @property
+    def array(self) -> NDArray[np.float64]:
+        return self._array.copy()
+
+    @array.setter
+    def array(self, value: NDArray[np.float64]):
+        if value.shape != (3,):
+            raise ValueError("Omega must be a 3-element array")
+        self._array = value
 
     @property
     def wx(self) -> float:
