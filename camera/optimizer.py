@@ -57,10 +57,14 @@ class Optimizer:
             hi = Ci_C0_R @ np.array([alpha, beta, 1.0]) + rho * Ci_pos_C0
             zi = feature_track.get_point(i).undistort().pixel2normalized()
 
+            if hi[2] < 0.2 or hi[2] > 20.0:
+                self._logger.warning(f"Feature {feature_track.featid} has invalid depth {hi[2]} in camera {camstates[i].id}. Skipping this observation.")
+                return np.zeros(3), np.inf
+
             ei = zi - (hi[0:2] / hi[2])
 
             # Projection Jacobian
-            Jleft = 1/hi[2]*np.array([[1, 0, -hi[0]], [0, 1, -hi[1]]])
+            Jleft = (1/hi[2]**2)*np.array([[hi[2], 0, -hi[0]], [0, hi[2], -hi[1]]])
 
             # Transformation Jacobian
             r1 = Ci_C0_R[:, 0].reshape(3, 1)
@@ -109,6 +113,9 @@ class Optimizer:
         cost = np.inf
         for k in range(self._num_iterations):
             delpsi, cost = self.gauss_newton_step(feature_track, camstates, alpha, beta, rho)
+
+            if cost > 10:
+                return None
 
             alpha += delpsi[0]
             beta += delpsi[1]
