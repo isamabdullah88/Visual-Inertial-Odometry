@@ -9,7 +9,17 @@ class Velocity:
         self._logger = logging.getLogger(name=__class__.__name__)
         if velocity.shape != (3,):
             self._logger.error("Velocity must be a 3-element array")
-        self.array = velocity
+        self._array = velocity
+
+    @property
+    def array(self) -> NDArray[np.float64]:
+        return self._array.copy()
+
+    @array.setter
+    def array(self, value: NDArray[np.float64]):
+        if value.shape != (3,):
+            self._logger.error("Velocity must be a 3-element array")
+        self._array = value
 
     @property
     def vx(self) -> float:

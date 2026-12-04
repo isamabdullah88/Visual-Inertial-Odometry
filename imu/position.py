@@ -10,7 +10,17 @@ class Position:
         self._logger = logging.getLogger(name=__class__.__name__)
         if position.shape != (3,):
             self._logger.error("Position must be a 3-element array")
-        self.array = position
+        self._array = position
+
+    @property
+    def array(self) -> NDArray[np.float64]:
+        return self._array.copy()
+
+    @array.setter
+    def array(self, value: NDArray[np.float64]):
+        if value.shape != (3,):
+            self._logger.error("Position must be a 3-element array")
+        self._array = value
 
     @property
     def px(self) -> float:

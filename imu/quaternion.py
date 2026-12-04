@@ -13,8 +13,19 @@ class Quaternion:
         if quat.shape[0] != 4:
             self._logger.error(f"Invalid quaternion shape: {quat.shape}. Expected shape (4,).")
             raise ValueError("Quaternion must be a 4-element array")
-        self.array = quat
+        self._array = quat
         self.normalize()
+
+    @property
+    def array(self) -> NDArray[np.float64]:
+        return self._array.copy()
+
+    @array.setter
+    def array(self, value: NDArray[np.float64]):
+        if value.shape[0] != 4:
+            self._logger.error(f"Invalid quaternion shape: {value.shape}. Expected shape (4,).")
+            raise ValueError("Quaternion must be a 4-element array")
+        self._array = value
 
     def __mul__(self, quat: "Quaternion") -> "Quaternion":
         # Overloads quaternion multiplication.
@@ -61,6 +72,9 @@ class Quaternion:
             raise ValueError("Cannot normalize a zero quaternion")
         self.array /= norm
 
+    def inverse(self) -> "Quaternion":
+        return Quaternion(np.array([-self.x, -self.y, -self.z, self.w]))
+
     def skew(self) -> NDArray[np.float64]:
         return np.array([[0, -self.z, self.y], [self.z, 0, -self.x], [-self.y, self.x, 0]])
 
@@ -68,8 +82,23 @@ class Quaternion:
         return (2*self.w**2 - 1)*np.eye(3) -2*self.w*self.skew() + 2*np.outer(self.qv, self.qv)
 
     def propagate(self, dt: float, omega: Omega):
-        transmat = np.cos(omega.norm * dt / 2)*np.eye(4) + np.sin(omega.norm * dt / 2) / omega.norm * omega.OHM()
-        self.array = (transmat @ self.array)
+        # transmat = np.cos(omega.norm * dt / 2)*np.eye(4) + np.sin(omega.norm * dt / 2) / omega.norm * omega.OHM()
+        # self.array = (transmat @ self.array)
+        # self.normalize()
+        delquat = np.zeros(4)
+        onorm = omega.norm
+
+        # Handle very small omega case
+        if onorm < 1e-8:
+            delquat[:3] = 0.5 * omega.array * dt
+            delquat[3] = 1.0
+        else:
+            theta = onorm * dt
+
+            delquat[:3] = omega.array * (1 / onorm) * np.sin(theta / 2)
+            delquat[3] = np.cos(theta / 2)
+
+        self.array = (Quaternion(delquat) * self).array
         self.normalize()
 
     def correct(self, deltax: NDArray[np.float64]):
