@@ -9,7 +9,7 @@ from .camera import CameraModel
 import rerun as rr
 
 class Simulator:
-    def __init__(self, numsamples: int = 100, imu_rate: int = 200, gt_rate: int = 200, imu_noiseomega: float = 0.0,
+    def __init__(self, ttime: int = 10, imu_rate: int = 200, gt_rate: int = 200, imu_noiseomega: float = 0.0,
                  imu_noiseacc: float = 0.0, imu_biasomega: NDArray[np.float64] = np.zeros(3),
                  imu_biasacc: NDArray[np.float64] = np.zeros(3)):
         
@@ -18,7 +18,7 @@ class Simulator:
 
         self.imu_rate = imu_rate
         self.gt_rate = gt_rate
-        self.numsamples = numsamples
+        self.ttime = ttime
 
         # Global to IMU frame rotation
         # self.G2IMU_R = euler2quat(EulerAngles(np.array([-np.pi, 0, 0], np.float64)))
@@ -39,7 +39,7 @@ class Simulator:
         return 1.0 / self.gt_rate
 
     def generate(self, sequence: str, radius: float = 5.0) -> tuple[tuple[list[np.ndarray], list[Quaternion]], tuple[list[np.ndarray], list[np.ndarray]]]:
-        gtdata = self.gt.generate_gt(sequence, self.numsamples, radius)
+        gtdata = self.gt.generate_gt(sequence, self.ttime, radius)
         imudata = self.imu.generate_imu(gtdata[0], gtdata[1])
         gtdata = (gtdata[0][1:-1], gtdata[1][1:-1])
         return gtdata, imudata
@@ -49,7 +49,7 @@ if __name__ == "__main__":
     rr.init("ground_truth", spawn=True)
 
     simulator = Simulator()
-    gtdata, imudata = simulator.generate("circle", 200, radius=2.0)
+    gtdata, imudata = simulator.generate("circle", radius=2.0)
 
     gtposs, gtquats = gtdata
     imuaccs, imuomegas = imudata
