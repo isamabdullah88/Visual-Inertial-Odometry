@@ -42,18 +42,7 @@ class IMUModel:
 
     def acceleration(self, posprev: NDArray[np.float64], poscurr: NDArray[np.float64], posnext: NDArray[np.float64],
                      quaternion: Quaternion, dt: float) -> NDArray[np.float64]:
-        self._logger.debug(f"Position: x={poscurr[0]:.6f}, y={poscurr[1]:.6f}, z={poscurr[2]:.6f} m")
-        self._logger.debug(f"Position prev: x={posprev[0]:.6f}, y={posprev[1]:.6f}, z={posprev[2]:.6f} m")
-        self._logger.debug(f"Position next: x={posnext[0]:.6f}, y={posnext[1]:.6f}, z={posnext[2]:.6f} m")
-        self._logger.debug(f"Quaternion: x={quaternion.x:.6f}, y={quaternion.y:.6f}, z={quaternion.z:.6f}, w={quaternion.w:.6f}")
-        # aG = (posnext - 2 * poscurr + posprev) / (dt ** 2)
-        self._logger.debug(f"Time step (dt): {dt:.6f} s")
-        vf = (posnext - poscurr) * (1/dt)
-        self._logger.debug(f"Global velocity (vf): (x={vf[0]:.6f}, y={vf[1]:.6f}, z={vf[2]:.6f}) m/s")
-        vi = (poscurr - posprev) * (1/dt)
-        self._logger.debug(f"Global velocity (vi): (x={vi[0]:.6f}, y={vi[1]:.6f}, z={vi[2]:.6f}) m/s")
-        aG = (vf - vi) * (1/dt)
-        self._logger.debug(f"Global acceleration (aG): (x={aG[0]:.6f}, y={aG[1]:.6f}, z={aG[2]:.6f}) m/s^2")
+        aG = (posnext - 2 * poscurr + posprev) * (1 / (dt ** 2))
         a = quaternion.rotationmat() @ (aG - self.g) + self.biasacc + self.noiseacc * np.random.randn(3)
         return a
 
