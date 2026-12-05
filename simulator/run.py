@@ -12,8 +12,7 @@ def run():
     setup_logging()
     logger = logging.getLogger(__name__)
 
-    # dt = 0.005
-    simulator = Simulator(numsamples=200, imu_rate=100, gt_rate=100)
+    simulator = Simulator(ttime=10, imu_rate=200, gt_rate=200)
     gtdata, imudata = simulator.generate("circle", radius=5.0)
 
     gtposs, gtquats = gtdata
@@ -25,12 +24,6 @@ def run():
 
     dt = simulator.gt_dt()
     logger.info(f"Ground truth dt: {dt:.6f} s, IMU dt: {simulator.imu_dt():.6f} s")
-    # timestamp = 0.0
-    # for i in range(len(gtposs)):
-    #     rr.set_time("time", duration=timestamp)
-    #     rr.log("ground_truth/poses", rr.Transform3D(translation=gtposs[i], mat3x3=gtquats[i].rotationmat()), 
-    #             rr.TransformAxes3D(axis_length=0.35))
-    #     timestamp += dt
 
     initquat = gtquats[0]
     initvel = (gtposs[1] - gtposs[0]) * (1/dt)
@@ -43,20 +36,15 @@ def run():
     imustate = IMUState(initquat, initvel, initpos, initomegabias, initaccbias, initcov)
     # state = State(imustate)
 
-    # rr.log("estimated/imu_init", rr.Transform3D(translation=imustate.position.array, mat3x3=imustate.quaternion.rotationmat()), 
-    #         rr.TransformAxes3D(axis_length=0.35), static=True)
-
     dt = simulator.imu_dt()
     timestamp = 0.0
     imu_tracks = []
     for i in range(1, len(imuaccs)):
         omega = AngularVelocity(imuomegas[i])
         acc = LinearAcceleration(imuaccs[i])
-        logger.info(f"Angular rate: wx={omega.array[0]:.4f}, wy={omega.array[1]:.4f}, wz={omega.array[2]:.4f}")
-        logger.info(f"Linear acceleration: ax={acc.array[0]:.4f}, ay={acc.array[1]:.4f}, az={acc.array[2]:.4f}")
 
         imustate.propagateIMU(dt, omega, acc)
-        # imustate.propagateIMUCovariance(dt, omega, acc)
+        imustate.propagateIMUCovariance(dt, omega, acc)
 
         rr.set_time("time", duration=timestamp)
 
@@ -69,9 +57,7 @@ def run():
         rr.log("ground_truth/poses", rr.Transform3D(translation=gtposs[i], mat3x3=gtquats[i].rotationmat()), 
                 rr.TransformAxes3D(axis_length=0.35))
 
-        timestamp += 0.1
-
-        # Simple integration
+        timestamp += dt
 
 
 if __name__ == "__main__":
